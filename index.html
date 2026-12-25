@@ -1,0 +1,3017 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Ночная доставка</title>
+    <style>
+      :root {
+        --night: #14182f;
+        --panel: #1d2342;
+        --line: #3b4470;
+        --snow: #f3f0e6;
+        --dim: #aab0d0;
+        --amber: #ffc45e;
+        --red: #e2483d;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      html,
+      body {
+        height: 100%;
+        overflow: hidden;
+        background: var(--night);
+        color: var(--snow);
+        font-family:
+          Bahnschrift, "DIN Alternate", "Segoe UI", Roboto, sans-serif;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+      }
+
+      #hud {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        padding: max(14px, env(safe-area-inset-top)) 18px;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 12px;
+        font-variant-numeric: tabular-nums;
+        text-shadow: 0 2px 6px #0a0d1faa;
+      }
+      #hud[hidden] {
+        display: none;
+      }
+      .score {
+        font-size: 34px;
+        line-height: 1;
+        font-weight: 700;
+      }
+      .mult {
+        color: var(--amber);
+        font-size: 17px;
+        margin-top: 6px;
+        min-height: 20px;
+      }
+      .mid {
+        text-align: center;
+      }
+      .clock {
+        font-size: 24px;
+        line-height: 1;
+      }
+      .quota {
+        margin-top: 7px;
+        font-size: 16px;
+        color: var(--dim);
+      }
+      .quota.ok {
+        color: #8fe0a8;
+      }
+      .order {
+        margin-top: 5px;
+        font-size: 14px;
+        color: var(--amber);
+      }
+      .order.ok {
+        color: #8fe0a8;
+      }
+      .wx {
+        margin-top: 4px;
+        font-size: 14px;
+        color: #a9d8ff;
+      }
+      .right {
+        text-align: right;
+      }
+      .hearts {
+        font-size: 22px;
+        line-height: 1;
+        color: var(--red);
+        letter-spacing: 2px;
+        max-width: 132px;
+        margin-left: auto;
+        overflow-wrap: anywhere;
+      }
+      .hearts i {
+        font-style: normal;
+        color: #59618c;
+      }
+      .tools {
+        margin-top: 8px;
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+      }
+      .tools button {
+        pointer-events: auto;
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: #1d2342cc;
+        color: var(--snow);
+        font-family: inherit;
+        font-size: 17px;
+        line-height: 1;
+        cursor: pointer;
+      }
+
+      #overlay {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 18px;
+        overflow: auto;
+        background: #0d1024a6;
+      }
+      #overlay[hidden] {
+        display: none;
+      }
+      .card {
+        width: min(600px, 100%);
+      }
+      h1 {
+        font-size: clamp(42px, 10vw, 76px);
+        line-height: 0.95;
+        font-weight: 700;
+        text-wrap: balance;
+      }
+      h2 {
+        font-size: clamp(30px, 6vw, 44px);
+        line-height: 1.05;
+        text-wrap: balance;
+      }
+      .card p {
+        margin-top: 14px;
+        font-size: 18px;
+        line-height: 1.45;
+        color: #d5d8ea;
+        max-width: 52ch;
+      }
+      .keys {
+        margin-top: 20px;
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 9px 16px;
+        font-size: 16px;
+        align-items: baseline;
+        color: #d5d8ea;
+      }
+      kbd {
+        font: inherit;
+        font-size: 14px;
+        padding: 3px 9px;
+        border-radius: 6px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-bottom-width: 3px;
+        color: var(--snow);
+        white-space: nowrap;
+      }
+      .main {
+        margin-top: 26px;
+        padding: 15px 30px;
+        border: 0;
+        border-radius: 12px;
+        cursor: pointer;
+        background: var(--amber);
+        color: #2a1a05;
+        font-family: inherit;
+        font-weight: 700;
+        font-size: 20px;
+        line-height: 1;
+      }
+      .start {
+        display: block;
+        width: min(380px, 100%);
+        min-height: 76px;
+        font-size: 28px;
+        touch-action: manipulation;
+      }
+      .row.small {
+        margin-top: 14px;
+      }
+      .purse {
+        font-size: 17px;
+        color: var(--dim);
+        margin-left: 6px;
+      }
+      .keys {
+        margin-top: 26px;
+      }
+      .touch {
+        display: none;
+      }
+      /* телефон: кнопка на всю ширину, подсказки про клавиатуру не нужны */
+      @media (hover: none) and (pointer: coarse) {
+        .kb {
+          display: none;
+        }
+        .touch {
+          display: inline;
+        }
+      }
+      @media (max-width: 480px) {
+        .start {
+          width: 100%;
+        }
+      }
+      .main:hover {
+        background: #ffd384;
+      }
+      button:focus-visible {
+        outline: 3px solid var(--snow);
+        outline-offset: 3px;
+      }
+      .alt {
+        margin-top: 12px;
+        padding: 12px 20px;
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--snow);
+        font-family: inherit;
+        font-size: 17px;
+        cursor: pointer;
+      }
+      .alt:hover {
+        border-color: var(--amber);
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        margin-top: 26px;
+      }
+      .row .main,
+      .row .alt {
+        margin-top: 0;
+      }
+      .coin {
+        display: inline-block;
+        width: 0.8em;
+        height: 0.8em;
+        border-radius: 50%;
+        background: #ffc45e;
+        border: 0.13em solid #c98a24;
+        vertical-align: -0.06em;
+        margin-right: 0.3em;
+      }
+      .coins {
+        margin-top: 6px;
+        font-size: 18px;
+      }
+      .shop h3 {
+        margin: 22px 0 8px;
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--dim);
+      }
+      .item {
+        display: grid;
+        grid-template-columns: 92px 1fr auto;
+        gap: 12px;
+        align-items: center;
+        padding: 9px 12px;
+        margin-top: 8px;
+        border-radius: 12px;
+        background: var(--panel);
+        border: 1px solid var(--line);
+      }
+      .item.on {
+        border-color: var(--amber);
+      }
+      .item canvas {
+        width: 92px;
+        height: 52px;
+        position: static;
+      }
+      .item .ico {
+        font-size: 32px;
+        text-align: center;
+      }
+      .item b {
+        display: block;
+        font-size: 17px;
+      }
+      .item small {
+        font-size: 14px;
+        line-height: 1.3;
+        color: var(--dim);
+        display: block;
+      }
+      .item button {
+        min-width: 104px;
+        min-height: 42px;
+        padding: 8px 12px;
+        border: 0;
+        border-radius: 10px;
+        cursor: pointer;
+        background: var(--amber);
+        color: #2a1a05;
+        font-family: inherit;
+        font-size: 16px;
+        font-weight: 700;
+      }
+      .item button:enabled .coin {
+        background: #fff3cf;
+        border-color: #8a5a10;
+      }
+      .item button:disabled {
+        background: #2c3460;
+        color: var(--dim);
+        cursor: default;
+      }
+      @media (max-width: 480px) {
+        .item {
+          grid-template-columns: 64px 1fr auto;
+          gap: 9px;
+          padding: 9px;
+        }
+        .item canvas {
+          width: 64px;
+          height: 36px;
+        }
+        .item button {
+          min-width: 84px;
+          font-size: 15px;
+        }
+      }
+      #belt {
+        position: fixed;
+        left: 50%;
+        bottom: max(12px, env(safe-area-inset-bottom));
+        transform: translateX(-50%);
+        display: flex;
+        gap: 8px;
+      }
+      #belt[hidden] {
+        display: none;
+      }
+      #belt button {
+        position: relative;
+        width: 60px;
+        height: 56px;
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        background: #1d2342e0;
+        color: var(--snow);
+        font-family: inherit;
+        font-size: 24px;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #belt button:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
+      #belt button.hint {
+        border-color: var(--amber);
+        box-shadow: 0 0 0 3px #ffc45e88;
+      }
+      #belt i,
+      #belt u {
+        position: absolute;
+        font-style: normal;
+        text-decoration: none;
+        font-size: 13px;
+        line-height: 1;
+      }
+      #belt i {
+        top: 5px;
+        left: 7px;
+        color: var(--dim);
+      }
+      #belt u {
+        bottom: 5px;
+        right: 7px;
+        color: var(--amber);
+        font-weight: 700;
+      }
+      .best {
+        margin-top: 16px;
+        font-size: 16px;
+        color: var(--dim);
+      }
+      .perks {
+        margin-top: 20px;
+        display: grid;
+        gap: 10px;
+      }
+      .perk {
+        display: grid;
+        grid-template-columns: 48px 1fr;
+        gap: 2px 14px;
+        align-items: center;
+        text-align: left;
+        padding: 14px 16px;
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--snow);
+        font-family: inherit;
+        cursor: pointer;
+      }
+      .perk:hover {
+        border-color: var(--amber);
+        background: #262d54;
+      }
+      .perk span {
+        grid-row: span 2;
+        font-size: 30px;
+        text-align: center;
+      }
+      .perk b {
+        font-size: 19px;
+      }
+      .perk small {
+        font-size: 15px;
+        color: var(--dim);
+        line-height: 1.35;
+      }
+      .stats {
+        margin-top: 20px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 34px;
+      }
+      .stats div {
+        font-size: 15px;
+        color: var(--dim);
+      }
+      .stats b {
+        display: block;
+        font-size: 30px;
+        color: var(--snow);
+        font-variant-numeric: tabular-nums;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <div id="hud" hidden>
+      <div>
+        <div class="score" id="score">0</div>
+        <div class="coins">
+          <span class="coin"></span><span id="coins">0</span>
+        </div>
+        <div class="mult" id="mult"></div>
+        <div class="wx" id="wx"></div>
+        <div class="order" id="stars"></div>
+      </div>
+      <div class="mid">
+        <div class="clock" id="clock">22:00</div>
+        <div class="quota" id="quota"></div>
+        <div class="order" id="order"></div>
+      </div>
+      <div class="right">
+        <div class="hearts" id="hearts"></div>
+        <div class="tools">
+          <button id="mute" aria-label="Звук">♪</button
+          ><button id="pause" aria-label="Пауза">❚❚</button>
+        </div>
+      </div>
+    </div>
+    <div id="belt" hidden></div>
+    <div id="overlay"><div class="card" id="card"></div></div>
+
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      let g;
+      const cv = $("c");
+      g = cv.getContext("2d");
+      const rnd = (a, b) => a + Math.random() * (b - a);
+      const pick = (a) => a[(Math.random() * a.length) | 0];
+      const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const TAU = Math.PI * 2;
+      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      /* ---------- Экран: логическая высота 600, на узких экранах больше ---------- */
+      let W = 1000,
+        H = 600,
+        K = 1;
+      function resize() {
+        const r = Math.min(devicePixelRatio || 1, 2),
+          a = innerWidth / innerHeight || 1;
+        const oldH = H;
+        H = Math.max(600, 520 / a);
+        W = H * a;
+        cv.width = innerWidth * r;
+        cv.height = innerHeight * r;
+        K = cv.height / H;
+        // дома стоят на нижней кромке, поэтому при смене размера сдвигаем всё летающее
+        if (S && oldH !== H) {
+          const d = H - oldH;
+          S.y = clamp(S.y + d, 50, H - 60);
+          if (S.boss) {
+            S.boss.y += d;
+            S.boss.ay += d;
+          }
+          for (const list of [S.gifts, S.foes, S.items, S.parts])
+            for (const o of list) {
+              o.y += d;
+              if (o.ty) o.ty += d;
+              if (o.y0) o.y0 += d;
+            }
+        }
+      }
+
+      /* ---------- Звук ---------- */
+      const snd = {
+        ctx: null,
+        out: null,
+        muted: false,
+        step: 0,
+        next: 0,
+        init() {
+          if (this.ctx) {
+            this.ctx.resume();
+            return;
+          }
+          const A = window.AudioContext || window.webkitAudioContext;
+          if (!A) return;
+          this.ctx = new A();
+          this.out = this.ctx.createGain();
+          this.out.gain.value = this.muted ? 0 : 0.5;
+          this.out.connect(this.ctx.destination);
+        },
+        tone(f, d = 0.15, type = "sine", v = 0.2, slide = 0, at = 0) {
+          if (!this.ctx) return;
+          const t = at || this.ctx.currentTime,
+            o = this.ctx.createOscillator(),
+            a = this.ctx.createGain();
+          o.type = type;
+          o.frequency.setValueAtTime(f, t);
+          if (slide)
+            o.frequency.exponentialRampToValueAtTime(
+              Math.max(30, f + slide),
+              t + d,
+            );
+          a.gain.setValueAtTime(0, t);
+          a.gain.linearRampToValueAtTime(v, t + 0.006);
+          a.gain.exponentialRampToValueAtTime(0.0008, t + d);
+          o.connect(a).connect(this.out);
+          o.start(t);
+          o.stop(t + d + 0.02);
+        },
+        noise(d = 0.2, v = 0.2, freq = 900) {
+          if (!this.ctx) return;
+          const n = (this.ctx.sampleRate * d) | 0,
+            b = this.ctx.createBuffer(1, n, this.ctx.sampleRate),
+            x = b.getChannelData(0);
+          for (let i = 0; i < n; i++)
+            x[i] = (Math.random() * 2 - 1) * (1 - i / n);
+          const s = this.ctx.createBufferSource(),
+            f = this.ctx.createBiquadFilter(),
+            a = this.ctx.createGain();
+          s.buffer = b;
+          f.type = "lowpass";
+          f.frequency.value = freq;
+          a.gain.value = v;
+          s.connect(f).connect(a).connect(this.out);
+          s.start();
+        },
+        // Музыкальная шкатулка. now — номер песни, preview — играть и на паузе
+        now: 0,
+        preview: false,
+        own: null, // own — песня игрока: { name, el }
+        name() {
+          return this.now === SONGS.length
+            ? this.own.name
+            : SONGS[this.now].name;
+        },
+        play(i) {
+          this.now = i;
+          this.step = 0;
+          this.next = 0;
+          if (i === SONGS.length) this.own.el.currentTime = 0;
+        },
+        setOwn(name, blob) {
+          this.dropOwn();
+          const el = new Audio(URL.createObjectURL(blob));
+          el.loop = true;
+          el.volume = 0.5;
+          this.own = {
+            name: name.replace(/\.[^.]+$/, "").slice(0, 34),
+            el,
+            busy: false,
+          };
+        },
+        dropOwn() {
+          if (!this.own) return;
+          this.own.el.pause();
+          URL.revokeObjectURL(this.own.el.src);
+          this.own = null;
+          this.now = 0;
+        },
+        // вызывается каждый кадр: песня игрока звучит только в полёте и при прослушивании
+        sync() {
+          const o = this.own;
+          if (!o) return;
+          const on =
+            this.now === SONGS.length &&
+            !this.muted &&
+            (mode === "play" ||
+              (this.preview && (mode === "pause" || mode === "song")));
+          if (!on) {
+            if (!o.el.paused) o.el.pause();
+          } else if (o.el.paused && !o.busy && !o.el.error) {
+            o.busy = true;
+            o.el
+              .play()
+              .catch(() => {})
+              .finally(() => setTimeout(() => (o.busy = false), 500));
+          }
+        },
+        skip() {
+          this.play((this.now + 1) % (SONGS.length + (this.own ? 1 : 0)));
+          if (mode === "pause") {
+            this.init();
+            this.preview = true;
+            $("song").textContent = this.name();
+          }
+          this.sync();
+          if (mode === "play")
+            say(W / 2, H * 0.82, "♪ " + this.name(), "#f3f0e6", 18, 2);
+        },
+        music() {
+          if (!this.ctx || this.muted || this.now === SONGS.length) return;
+          const hz = (n) => 440 * 2 ** ((n - 69) / 12),
+            now = this.ctx.currentTime,
+            m = SONGS[this.now];
+          if (this.next < now) this.next = now + 0.05;
+          while (this.next < now + 0.15) {
+            const i = this.step % m.steps.length,
+              n = m.steps[i],
+              b = m.bass[(i / m.bar) | 0],
+              k = i % m.bar;
+            if (n) {
+              const d = Math.max(0.5, n[1] * m.tempo * 1.3);
+              this.tone(hz(n[0]), d, "sine", 0.075, 0, this.next);
+              this.tone(hz(n[0] + 12), d / 2, "sine", 0.022, 0, this.next);
+            }
+            if (m.bar === 8 ? k % 4 === 0 : k % 2 === 0)
+              this.tone(hz(k ? b + 7 : b), 0.3, "triangle", 0.07, 0, this.next);
+            if (m.bells && i % 2 === 0)
+              this.tone(5200, 0.04, "square", 0.006, 0, this.next);
+            this.next += m.tempo;
+            this.step++;
+          }
+        },
+        toggle() {
+          this.muted = !this.muted;
+          if (this.out) this.out.gain.value = this.muted ? 0 : 0.5;
+          this.sync();
+          $("mute").textContent = this.muted ? "×" : "♪";
+        },
+      };
+
+      /* ---------- Песни: вся музыка в общественном достоянии ----------
+   Запись «нота:длина» (MIDI, длина в восьмых), 0 — пауза. bar — восьмых в такте, bass — по ноте на такт. */
+      const SONGS = [
+        {
+          name: "Jingle Bells",
+          tempo: 0.135,
+          bar: 8,
+          bells: true,
+          notes:
+            "76:2 76:2 76:4 76:2 76:2 76:4 76:2 79:2 72:3 74:1 76:8 77:2 77:2 77:3 77:1 77:2 76:2 76:2 76:1 76:1 76:2 74:2 74:2 76:2 74:4 79:4 " +
+            "76:2 76:2 76:4 76:2 76:2 76:4 76:2 79:2 72:3 74:1 76:8 77:2 77:2 77:3 77:1 77:2 76:2 76:2 76:1 76:1 79:2 79:2 77:2 74:2 72:8",
+          bass: [
+            48, 48, 48, 48, 53, 48, 50, 55, 48, 48, 48, 48, 53, 48, 55, 48,
+          ],
+        },
+        {
+          name: "В лесу родилась ёлочка",
+          tempo: 0.15,
+          bar: 8,
+          bells: true,
+          notes:
+            "76:2 76:2 74:2 76:2 72:2 67:2 67:2 67:2 76:2 76:2 77:2 74:2 79:6 67:2 69:2 69:2 77:2 77:2 76:2 74:2 72:2 67:2 76:2 76:2 74:2 76:2 72:6 67:2",
+          bass: [48, 48, 50, 55, 53, 48, 55, 48],
+        },
+        {
+          name: "We Wish You a Merry Christmas",
+          tempo: 0.17,
+          bar: 6,
+          bells: true,
+          notes:
+            "72:2 72:1 74:1 72:1 71:1 69:2 69:2 69:2 74:2 74:1 76:1 74:1 72:1 71:2 67:2 67:2 76:2 76:1 77:1 76:1 74:1 72:2 69:2 67:1 67:1 69:2 74:2 71:2 72:4 67:2 " +
+            "72:2 72:2 72:2 71:4 71:2 72:2 71:2 69:2 67:4 74:2 76:2 74:2 72:2 79:2 67:2 67:1 67:1 69:2 74:2 71:2 72:4 67:2",
+          bass: [
+            48, 53, 50, 55, 52, 53, 55, 48, 48, 55, 50, 55, 48, 48, 55, 48,
+          ],
+        },
+        {
+          name: "Deck the Halls",
+          tempo: 0.14,
+          bar: 8,
+          bells: true,
+          notes:
+            "79:3 77:1 76:2 74:2 72:2 74:2 76:2 72:2 74:1 76:1 77:1 74:1 76:3 74:1 72:2 71:2 72:4 ".repeat(
+              2,
+            ) +
+            "74:3 76:1 77:2 74:2 76:3 77:1 79:2 74:2 76:1 78:1 79:2 81:1 83:1 84:2 83:2 81:2 79:4 " +
+            "79:3 77:1 76:2 74:2 72:2 74:2 76:2 72:2 81:1 81:1 81:1 81:1 79:3 77:1 76:2 74:2 72:4",
+          bass: [
+            48, 48, 55, 48, 48, 48, 55, 48, 55, 48, 48, 55, 48, 48, 53, 48,
+          ],
+        },
+        {
+          name: "Тихая ночь",
+          tempo: 0.19,
+          bar: 6,
+          bells: false,
+          notes:
+            "79:3 81:1 79:2 76:6 79:3 81:1 79:2 76:6 86:4 86:2 83:6 84:4 84:2 79:6 " +
+            "81:4 81:2 84:3 83:1 81:2 79:3 81:1 79:2 76:6 ".repeat(2) +
+            "86:4 86:2 89:3 86:1 83:2 84:6 88:6 84:2 79:2 76:2 79:3 77:1 74:2 72:12",
+          bass: [
+            48, 48, 48, 48, 55, 55, 48, 48, 53, 53, 48, 48, 53, 53, 48, 48, 55,
+            55, 48, 48, 48, 55, 48, 48,
+          ],
+        },
+        {
+          name: "Щедрик",
+          tempo: 0.15,
+          bar: 6,
+          bells: false,
+          notes: "82:2 81:1 82:1 79:2 ".repeat(16),
+          bass: [
+            55, 53, 51, 50, 55, 53, 51, 50, 43, 41, 39, 38, 43, 41, 39, 38,
+          ],
+        },
+      ];
+      for (const m of SONGS) {
+        m.steps = [];
+        for (const p of m.notes.trim().split(" ")) {
+          const [n, d] = p.split(":").map(Number);
+          m.steps.push(n ? [n, d] : 0);
+          for (let i = 1; i < d; i++) m.steps.push(0);
+        }
+      }
+      const BOSS_SONG = SONGS.length - 1;
+      let playlist = -1; // обычные ночи идут по списку, «Щедрик» оставлен для Вьюги
+
+      /* ---------- Монеты, магазин, сохранение ---------- */
+      const SHOP = {
+        sled: {
+          title: "Сани",
+          list: [
+            {
+              id: "red",
+              name: "Красные",
+              text: "Классика, без бонуса.",
+              price: 0,
+              body: "#e2483d",
+              trim: "#ffc45e",
+            },
+            {
+              id: "ice",
+              name: "Ледяные",
+              text: "Каждая ночь начинается со щитом.",
+              price: 250,
+              body: "#58b4e6",
+              trim: "#eaf7ff",
+            },
+            {
+              id: "gold",
+              name: "Золотые",
+              text: "Плюс 2 монеты за каждый подарок.",
+              price: 600,
+              body: "#efb23c",
+              trim: "#a8322b",
+            },
+            {
+              id: "vipsled",
+              vip: true,
+              name: "VIP-сани",
+              text: "Скорость +10%, плюс сердце в начале и монеты ×2. Вместе с VIP-оленями ×3.",
+              price: 1500,
+              body: "#8b3fd6",
+              trim: "#ffd75e",
+            },
+          ],
+        },
+        deer: {
+          title: "Олени",
+          list: [
+            {
+              id: "brown",
+              name: "Лесные",
+              text: "Обычные олени, без бонуса.",
+              price: 0,
+              fur: "#a26c47",
+              leg: "#8d5c3d",
+              far: "#6d4630",
+              horn: "#e0c79c",
+            },
+            {
+              id: "polar",
+              name: "Полярные",
+              text: "Сани послушнее на 15%.",
+              price: 200,
+              fur: "#e4e9f3",
+              leg: "#c3cbdd",
+              far: "#98a2bd",
+              horn: "#b99b76",
+            },
+            {
+              id: "star",
+              name: "Звёздные",
+              text: "Плюс одно сердце в начале игры.",
+              price: 500,
+              fur: "#7a68c8",
+              leg: "#6553ad",
+              far: "#4a3c86",
+              horn: "#ffe08a",
+            },
+            {
+              id: "vipdeer",
+              vip: true,
+              name: "VIP-олени",
+              text: "Скорость +10%, плюс сердце в начале и монеты ×2. Вместе с VIP-санями ×3.",
+              price: 1200,
+              fur: "#f2c14b",
+              leg: "#d9a233",
+              far: "#a87820",
+              horn: "#fff6dc",
+            },
+          ],
+        },
+      };
+      const ITEMS = [
+        {
+          id: "heal",
+          icon: "💊",
+          name: "Аптечка",
+          text: "Возвращает одно потерянное сердце.",
+          price: 60,
+        },
+        {
+          id: "guard",
+          icon: "🛡️",
+          name: "Щит",
+          text: "Поглощает следующий удар.",
+          price: 50,
+        },
+        {
+          id: "volley",
+          icon: "🎆",
+          name: "Залп подарков",
+          text: "Подарки сразу во все трубы со стрелкой на экране.",
+          price: 90,
+        },
+      ];
+      const MAX_ITEMS = 5;
+      const save = {
+        coins: 0,
+        sled: "red",
+        deer: "brown",
+        owned: ["red", "brown"],
+        items: { heal: 0, guard: 0, volley: 0 },
+      };
+      try {
+        const d = JSON.parse(localStorage.getItem("night-delivery-save")) || {};
+        save.coins = Math.max(0, d.coins | 0);
+        for (const k in SHOP) {
+          for (const o of SHOP[k].list)
+            if (
+              Array.isArray(d.owned) &&
+              d.owned.includes(o.id) &&
+              !save.owned.includes(o.id)
+            )
+              save.owned.push(o.id);
+          if (
+            save.owned.includes(d[k]) &&
+            SHOP[k].list.some((o) => o.id === d[k])
+          )
+            save[k] = d[k];
+        }
+        for (const i of ITEMS)
+          save.items[i.id] = clamp((d.items || {})[i.id] | 0, 0, MAX_ITEMS);
+      } catch {}
+      function persist() {
+        try {
+          localStorage.setItem("night-delivery-save", JSON.stringify(save));
+        } catch {}
+      }
+      const skin = (k) => SHOP[k].list.find((o) => o.id === save[k]);
+      const vips = () =>
+        (skin("sled").vip ? 1 : 0) + (skin("deer").vip ? 1 : 0);
+      const startHp = () => 3 + (save.deer === "star" ? 1 : 0) + vips();
+      const coinWord = (n) =>
+        n % 100 > 10 && n % 100 < 15
+          ? "монет"
+          : n % 10 === 1
+            ? "монета"
+            : n % 10 > 1 && n % 10 < 5
+              ? "монеты"
+              : "монет";
+      function earn(x, y, n) {
+        if (save.sled === "gold") n += 2;
+        n *= 1 + vips();
+        save.coins += n;
+        persist();
+        say(x, y, `+${n} ${coinWord(n)}`, "#ffc45e", 17, 1.1, true);
+      }
+      function useItem(id) {
+        if (mode !== "play" || !save.items[id]) return;
+        const x = S.cam + sx(),
+          note = (t, c) => say(sx() + 20, S.y - 62, t, c, 22, 1.4);
+        if (id === "heal") {
+          if (S.hp >= S.maxHp) return note("Все сердца целы", "#aab0d0");
+          S.hp++;
+          note("+1 сердце", "#ff9d92");
+          burst(x, S.y, "#ff7d8a", 22, 170);
+          snd.tone(520, 0.35, "sine", 0.2, 400);
+        }
+        if (id === "guard") {
+          S.shield++;
+          note("Щит готов", "#a9d8ff");
+          burst(x, S.y, "#a9d8ff", 22, 170);
+          snd.tone(700, 0.3, "sine", 0.2, 200);
+        }
+        if (id === "volley") {
+          const list = S.houses
+            .map((o) => o.ch)
+            .filter((c) => c.want && !c.done && c.x > S.cam && c.x < S.cam + W);
+          if (!list.length)
+            return note("На экране нет труб со стрелкой", "#aab0d0");
+          list.forEach(hitChimney);
+          note("Залп!", "#ffc45e");
+          snd.noise(0.3, 0.2, 1500);
+        }
+        save.items[id]--;
+        persist();
+        hud();
+      }
+      function belt() {
+        $("belt").hidden =
+          mode !== "play" || !ITEMS.some((i) => save.items[i.id]);
+        $("belt")
+          .querySelectorAll("button")
+          .forEach((b, n) => {
+            const id = ITEMS[n].id,
+              k = save.items[id];
+            b.disabled = !k;
+            b.querySelector("u").textContent = k;
+            b.classList.toggle(
+              "hint",
+              id === "heal" && k > 0 && !!S && S.hp < S.maxHp,
+            );
+          });
+      }
+      $("belt").innerHTML = ITEMS.map(
+        (i, n) =>
+          `<button aria-label="${i.name}" title="${i.name}"><i>${n + 1}</i>${i.icon}<u></u></button>`,
+      ).join("");
+      $("belt")
+        .querySelectorAll("button")
+        .forEach(
+          (b, n) =>
+            (b.onclick = () => {
+              b.blur();
+              useItem(ITEMS[n].id);
+            }),
+        );
+
+      // песня игрока лежит в IndexedDB: в localStorage файл не поместится
+      function songDb(kind, run) {
+        return new Promise((ok, no) => {
+          const q = indexedDB.open("night-delivery", 1);
+          q.onupgradeneeded = () => q.result.createObjectStore("song");
+          q.onerror = () => no(q.error);
+          q.onsuccess = () => {
+            const t = q.result.transaction("song", kind),
+              a = run(t.objectStore("song"));
+            t.oncomplete = () => {
+              ok(a.result);
+              q.result.close();
+            };
+            t.onerror = t.onabort = () => no(t.error);
+          };
+        });
+      }
+
+      /* ---------- Улучшения ---------- */
+      const PERKS = [
+        {
+          id: "heart",
+          icon: "❤️",
+          name: "Запасное сердце",
+          text: "Плюс одно сердце, и все остальные восстановлены.",
+          max: 4,
+        },
+        {
+          id: "magnet",
+          icon: "🧲",
+          name: "Магнитная лента",
+          text: "Подарки сами подруливают к ближайшей трубе.",
+          max: 3,
+        },
+        {
+          id: "twin",
+          icon: "🎁",
+          name: "Двойной бросок",
+          text: "Следом летит второй подарок. Его промах не портит серию.",
+          max: 1,
+        },
+        {
+          id: "scope",
+          icon: "🔭",
+          name: "Подзорная труба",
+          text: "Пунктир показывает весь путь подарка до самой крыши.",
+          max: 1,
+        },
+        {
+          id: "shield",
+          icon: "🔮",
+          name: "Снежный шар",
+          text: "Каждую ночь поглощает первый удар.",
+          max: 2,
+        },
+        {
+          id: "bell",
+          icon: "🔔",
+          name: "Бубенец",
+          text: "Промах уменьшает серию вдвое, а не обнуляет её.",
+          max: 1,
+        },
+        {
+          id: "deer",
+          icon: "🦌",
+          name: "Бодрые олени",
+          text: "Сани резче набирают высоту и резче снижаются.",
+          max: 2,
+        },
+        {
+          id: "star",
+          icon: "⭐",
+          name: "Звёздная карта",
+          max: 4,
+          text: () =>
+            `Каждые ${starNeed(perk("star") + 1)} звёзд сами доставляют подарок или бьют Вьюгу. Очков за звезду: ${2 * (2 + perk("star"))}.`,
+        },
+      ];
+
+      /* ---------- Состояние ---------- */
+      let drift = 0,
+        S = null,
+        mode = "menu",
+        best = 0,
+        up = false,
+        last = 0,
+        clockT = 0;
+      try {
+        best = +localStorage.getItem("night-delivery-best") || 0;
+      } catch {}
+      const FINAL = 9, // последняя ночь
+        PRIZE = 500; // монеты за прохождение
+      const NIGHT = 60,
+        sx = () => W * 0.24;
+      const perk = (id) => S.perks[id] || 0;
+      const pace = () => clamp(W / 800, 0.75, 1); // узкий экран: сани медленнее, план меньше
+      const starNeed = (lvl) => 12 - lvl * 2; // 10, 8, 6, 4 звезды на один подарок
+      const quotaFor = (n) => Math.round(Math.min(30, 9 + n * 4) * pace());
+      const snow = Array.from({ length: 110 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        z: rnd(0.3, 1),
+        p: rnd(0, TAU),
+      }));
+      const stars = Array.from({ length: 90 }, () => ({
+        x: Math.random(),
+        y: Math.random() * 0.65,
+        r: rnd(0.5, 1.7),
+        p: rnd(0, TAU),
+      }));
+      const WALLS = [
+        "#3a3560",
+        "#2f3f63",
+        "#4a3558",
+        "#2c4a5a",
+        "#51405a",
+        "#373a6b",
+      ];
+
+      /* ---------- Погода, заказы, босс ---------- */
+      const WX = {
+        clear: { name: "", text: "ясно" },
+        wind: { name: "Ветер", text: "ветер, подарки сносит" },
+        fog: { name: "Туман", text: "туман, дальних крыш не видно" },
+        storm: { name: "Метель", text: "метель, сани качает" },
+      };
+      const ORDERS = {
+        gold: {
+          text: "три золотые трубы",
+          hud: () => `золотые трубы ${Math.min(3, S.golds)} / 3`,
+        },
+        row: {
+          text: "10 подарков без промаха",
+          hud: () => `без промаха ${S.orderDone ? 10 : S.row} / 10`,
+        },
+        whole: {
+          text: "не потерять ни одного сердца",
+          hud: () => (S.lost ? "сердце потеряно" : "сохранить все сердца"),
+        },
+      };
+      const isBoss = (n) => n % 3 === 0;
+      const wxFor = (n, prev) =>
+        n === 1 || isBoss(n)
+          ? "clear"
+          : pick(["wind", "fog", "storm"].filter((w) => w !== prev));
+      const won = () => (S.boss ? S.boss.hp <= 0 : S.given >= S.quota);
+      // горизонтальное ускорение, которое действует на подарки прямо сейчас
+      function force() {
+        let f =
+          S.wx === "wind" ? S.windDir * (150 + 130 * Math.sin(S.t * 0.5)) : 0;
+        if (S.boss && S.boss.act === "blow") f += 380;
+        return f;
+      }
+      function stepGift(q, dt) {
+        q.pv = (q.pv || 0) + force() * dt;
+        q.push = (q.push || 0) + q.pv * dt; // снос ветром, для подсказки
+        q.vy += 760 * dt;
+        q.vx = q.vx * (1 - 0.25 * dt) + force() * dt;
+      }
+      function checkOrder() {
+        if (
+          S.orderDone ||
+          !(S.order === "gold"
+            ? S.golds >= 3
+            : S.order === "row" && S.row >= 10)
+        )
+          return;
+        S.orderDone = true;
+        say(W / 2, H * 0.24, "Заказ выполнен!", "#ffc45e", 28, 1.6);
+        snd.tone(784, 0.5, "sine", 0.15, 400);
+      }
+      function bossX(b) {
+        return lerp(-10, sx() - 72, b.near);
+      }
+      function hitBoss(n) {
+        const b = S.boss;
+        if (!b || b.hp <= 0) return;
+        b.hp = Math.max(0, b.hp - n);
+        b.near = Math.max(0, b.near - 0.13 * n);
+        b.flash = 0.25;
+        burst(S.cam + bossX(b), b.y, "#d9ecff", 12, 160);
+        if (!b.hp) {
+          b.act = "dead";
+          b.t = 0;
+          S.foes = [];
+          S.inv = 3;
+          burst(S.cam + bossX(b), b.y, "#ffffff", 60, 330);
+          snd.noise(0.8, 0.35, 1200);
+          snd.tone(500, 0.9, "sine", 0.2, -400);
+          say(W / 2, H * 0.3, "Вьюга побеждена!", "#8fe0a8", 34, 1.6);
+        }
+      }
+      function updateBoss(dt) {
+        const b = S.boss;
+        b.t += dt;
+        b.flash -= dt;
+        if (b.act === "dead") {
+          if (b.t > 1.7) finish(true);
+          return;
+        }
+        b.y += (S.y - b.y) * Math.min(1, dt * 1.6);
+        b.near += dt * (0.04 + S.night * 0.002);
+        if (b.near >= 1) {
+          b.near = 0.3;
+          hurt("Догнала Вьюга");
+          if (mode !== "play") return;
+        }
+        if (b.act === "idle" && b.t > b.wait) {
+          b.turn = !b.turn;
+          b.act = b.turn ? "inhale" : "aim";
+          b.t = 0;
+          b.ay = S.y;
+          snd.tone(b.turn ? 160 : 420, 0.6, "sine", 0.12, b.turn ? 200 : -120);
+        } else if (b.act === "inhale" && b.t > 0.8) {
+          b.act = "blow";
+          b.t = 0;
+          snd.noise(1.7, 0.2, 600);
+        } else if (b.act === "aim" && b.t > 0.8) {
+          S.foes.push({
+            kind: "ball",
+            x: S.cam + bossX(b) + 40,
+            y: b.ay,
+            r: 13,
+            p: 0,
+          });
+          snd.tone(240, 0.2, "triangle", 0.2, 300);
+          b.act = "idle";
+          b.t = 0;
+          b.wait = rnd(1.6, 2.8);
+        } else if (b.act === "blow" && b.t > 1.8) {
+          b.act = "idle";
+          b.t = 0;
+          b.wait = rnd(1.6, 2.8);
+        }
+      }
+
+      function newRun() {
+        S = {
+          night: 0,
+          score: 0,
+          combo: 0,
+          topCombo: 0,
+          total: 0,
+          perks: {},
+          starN: 0,
+          maxHp: startHp(),
+          hp: startHp(),
+          coins0: save.coins,
+          cam: 0,
+          y: 200,
+          vy: 0,
+          houses: [],
+          gifts: [],
+          foes: [],
+          items: [],
+          parts: [],
+          texts: [],
+        };
+        startNight();
+      }
+      function startNight() {
+        Object.assign(S, {
+          night: S.night + 1,
+          t: 0,
+          given: 0,
+          y: H * 0.3,
+          vy: 0,
+          cool: 0,
+          twinT: 0,
+          inv: 1.5,
+          shake: 0,
+          speed: 0,
+          shield: perk("shield") + (save.sled === "ice" ? 1 : 0),
+          foeT: 5,
+          itemT: 3,
+          cam: 0,
+          houses: [],
+          gifts: [],
+          foes: [],
+          items: [],
+          parts: [],
+          texts: [],
+          nextX: W * 0.6,
+        });
+        S.quota = quotaFor(S.night);
+        S.wx = S.nextWx || wxFor(S.night);
+        S.windDir = pick([-1, 1]);
+        S.gate = 0;
+        S.golds = 0;
+        S.row = 0;
+        S.lost = false;
+        S.orderDone = false;
+        const hp = Math.round(Math.min(36, 14 + S.night * 2) * pace());
+        S.boss = isBoss(S.night)
+          ? {
+              hp,
+              max: hp,
+              y: S.y,
+              near: 0.1,
+              act: "idle",
+              t: 0,
+              wait: 3,
+              turn: false,
+              flash: 0,
+              ay: 0,
+            }
+          : null;
+        S.order = pick(
+          (S.boss ? ["row", "whole"] : ["gold", "row", "whole"]).filter(
+            (o) => o !== S.order,
+          ),
+        );
+        mode = "play";
+        up = false;
+        $("overlay").hidden = true;
+        $("hud").hidden = false;
+        if (document.activeElement) document.activeElement.blur();
+        spawnHouses();
+        hud();
+        snd.play(
+          snd.own
+            ? SONGS.length
+            : S.boss
+              ? BOSS_SONG
+              : (playlist = (playlist + 1) % BOSS_SONG),
+        );
+        say(W / 2, H * 0.82, "♪ " + snd.name(), "#f3f0e6", 18, 3);
+        say(
+          W / 2,
+          H * 0.36,
+          S.boss
+            ? S.night === FINAL && !S.endless
+              ? "Последняя вьюга"
+              : "Снежная вьюга"
+            : "Ночь " + S.night + (S.endless ? "" : " из " + FINAL),
+          "#f3f0e6",
+          40,
+          2.6,
+        );
+        say(
+          W / 2,
+          H * 0.36 + 32,
+          S.boss
+            ? "Каждое попадание в трубу ранит её"
+            : WX[S.wx].name
+              ? "Погода: " + WX[S.wx].text
+              : "",
+          "#a9d8ff",
+          19,
+          2.6,
+        );
+        say(
+          W / 2,
+          H * 0.36 + 60,
+          "Заказ: " + ORDERS[S.order].text,
+          "#ffc45e",
+          19,
+          2.6,
+        );
+      }
+
+      function makeHouse(x) {
+        const k = H / 600,
+          w = rnd(120, 215),
+          h = rnd(80, 205 + Math.min(40, S.night * 8)) * k,
+          gable = Math.random() < 0.55;
+        const house = {
+          x,
+          w,
+          h,
+          gable,
+          rise: gable ? rnd(34, 60) : 0,
+          wall: pick(WALLS),
+          wins: [],
+          ch: null,
+        };
+        const cols = Math.floor((w - 24) / 34),
+          rows = Math.min(9, Math.floor((h - 22) / 40));
+        const pad = (w - cols * 34) / 2;
+        for (let r = 0; r < rows; r++)
+          for (let c = 0; c < cols; c++)
+            house.wins.push({
+              x: pad + c * 34 + 9,
+              y: 20 + r * 40,
+              on: Math.random() < 0.42,
+              hue: Math.random() < 0.8 ? "#ffc870" : "#ffe6b0",
+            });
+        const cx = x + w * pick([0.26, 0.5, 0.74]);
+        const want = Math.random() < 0.68;
+        house.ch = {
+          x: cx,
+          w: 38,
+          top: roofH(house, cx) + 30,
+          want,
+          gold: want && Math.random() < (S.order === "gold" ? 0.28 : 0.13),
+          done: 0,
+        };
+        return house;
+      }
+      // высота крыши над землёй в точке x
+      function roofH(o, x) {
+        if (x < o.x || x > o.x + o.w) return 0;
+        return (
+          o.h +
+          (o.gable ? o.rise * (1 - Math.abs(x - o.x - o.w / 2) / (o.w / 2)) : 0)
+        );
+      }
+      function spawnHouses() {
+        while (S.nextX < S.cam + W + 260) {
+          const o = makeHouse(S.nextX);
+          S.houses.push(o);
+          S.nextX += o.w + rnd(16, 70);
+        }
+      }
+      function spawnFoe() {
+        const kinds = ["owl"];
+        if (S.night > 1) kinds.push("rocket");
+        if (S.night > 2) kinds.push("cloud");
+        const kind = pick(kinds),
+          x = S.cam + W + 70;
+        if (kind === "owl") {
+          const y = rnd(80, H * 0.55);
+          S.foes.push({ kind, x, y, y0: y, p: rnd(0, TAU), r: 17 });
+        }
+        if (kind === "cloud")
+          S.foes.push({
+            kind,
+            x: x + 40,
+            y: rnd(70, H * 0.4),
+            p: rnd(0, TAU),
+            r: 34,
+          });
+        if (kind === "rocket") {
+          const o =
+              S.houses.find((o) => o.x > S.cam + W * 0.8) ||
+              S.houses[S.houses.length - 1],
+            rx = o.x + 14;
+          S.foes.push({
+            kind,
+            x: rx,
+            y: H - roofH(o, rx) - 8,
+            ty: rnd(90, H * 0.45),
+            st: "wait",
+            t: 0,
+            r: 9,
+          });
+        }
+      }
+
+      /* ---------- Действия ---------- */
+      function drop() {
+        if (mode !== "play" || S.cool > 0) return;
+        throwGift(false);
+        S.cool = 0.32;
+        if (perk("twin")) S.twinT = 0.13;
+      }
+      function throwGift(extra) {
+        S.gifts.push({
+          x: S.cam + sx() - 24,
+          y: S.y + 16,
+          vx: S.speed * 0.8,
+          vy: 70 + Math.max(0, S.vy) * 0.3,
+          a: 0,
+          extra,
+          c: pick(["#e2483d", "#4fb286", "#5a9be0", "#d97bc0"]),
+        });
+        snd.tone(520, 0.12, "triangle", 0.1, -260);
+      }
+      function multOf(c) {
+        return Math.min(6, 1 + Math.floor(c / 4));
+      }
+      function hitChimney(ch) {
+        ch.done = 0.001;
+        S.given++;
+        S.total++;
+        S.combo++;
+        S.topCombo = Math.max(S.topCombo, S.combo);
+        S.row++;
+        if (ch.gold) S.golds++;
+        const pts = (ch.gold ? 30 : 10) * multOf(S.combo);
+        S.score += pts;
+        const y = H - ch.top;
+        say(
+          ch.x,
+          y - 22,
+          "+" + pts,
+          ch.gold ? "#ffc45e" : "#f3f0e6",
+          ch.gold ? 28 : 22,
+          0.9,
+          true,
+        );
+        earn(ch.x, y - 48, ch.gold ? 10 : 5 + ((Math.random() * 6) | 0));
+        burst(ch.x, y, ch.gold ? "#ffc45e" : "#ffe9bd", ch.gold ? 26 : 14, 150);
+        const f =
+          523 * 2 ** ([0, 2, 4, 7, 9, 12][Math.min(5, S.combo % 6)] / 12);
+        snd.tone(f, 0.2, "sine", 0.2);
+        snd.tone(f * 1.5, 0.3, "sine", 0.12);
+        checkOrder();
+        hitBoss(ch.gold ? 2 : 1);
+        checkQuota();
+        hud();
+      }
+      function checkQuota() {
+        if (!S.boss && S.given === S.quota) {
+          say(W / 2, H * 0.3, "План выполнен!", "#8fe0a8", 32, 1.6);
+          snd.tone(1046, 0.5, "sine", 0.15);
+        }
+      }
+      // «Звёздная карта»: набранные звёзды доставляют подарок без броска
+      function countStar(x, y) {
+        if (!perk("star") || ++S.starN < starNeed(perk("star"))) return;
+        S.starN = 0;
+        S.given++;
+        S.total++;
+        S.score += 10;
+        earn(x, y + 14, 5);
+        say(
+          x,
+          y - 24,
+          S.boss ? "Звёзды ранят Вьюгу!" : "Звёздный подарок: +1",
+          "#ffe08a",
+          22,
+          1.4,
+          true,
+        );
+        burst(x, y, "#ffe08a", 28, 230);
+        snd.tone(1046, 0.25, "sine", 0.15, 500);
+        hitBoss(1);
+        checkQuota();
+      }
+      // почему подарок не попал: c — труба, в которую он всё-таки угодил (лишнюю)
+      function missReason(q, c) {
+        if (c) return c.done ? "Сюда уже доставили" : "Здесь подарок не ждут";
+        let t = null,
+          d = 190;
+        for (const o of S.houses)
+          if (o.ch.want && !o.ch.done && Math.abs(o.ch.x - q.x) < d) {
+            t = o.ch;
+            d = Math.abs(t.x - q.x);
+          }
+        if (!t) return "Рядом нет трубы со стрелкой";
+        const err = q.x - t.x,
+          side = err < 0 ? "Недолёт" : "Перелёт";
+        // виноват ветер, если без сноса подарок оказался бы заметно ближе к трубе
+        if (
+          Math.abs(q.push) > 14 &&
+          Math.abs(err - q.push) < Math.abs(err) - 10
+        )
+          return side + ": снесло ветром " + (q.push > 0 ? "→" : "←");
+        return side + (err < 0 ? ": бросайте позже" : ": бросайте раньше");
+      }
+      function miss(q, y, c) {
+        burst(q.x, y, "#dfe6ff", 8, 90);
+        snd.noise(0.09, 0.14, 700);
+        if (q.extra) return;
+        S.row = 0;
+        S.texts = S.texts.filter((t) => !t.miss);
+        say(q.x, y - 18, missReason(q, c), "#ffd9a0", 18, 1.5, true);
+        S.texts[S.texts.length - 1].miss = true;
+        if (S.combo >= 4) {
+          say(q.x, y - 42, "Серия прервана", "#aab0d0", 16, 1.5, true);
+          S.texts[S.texts.length - 1].miss = true;
+        }
+        S.combo = perk("bell") ? S.combo >> 1 : 0;
+        hud();
+      }
+      function hurt(why) {
+        if (S.inv > 0) return;
+        S.inv = 1.7;
+        S.shake = calm ? 0 : 0.35;
+        const x = S.cam + sx();
+        if (S.shield > 0) {
+          S.shield--;
+          burst(x, S.y, "#a9d8ff", 26, 220);
+          snd.tone(900, 0.3, "sine", 0.2, -500);
+          say(
+            sx() + 20,
+            S.y - 62,
+            "Шар спас: " + why.toLowerCase(),
+            "#a9d8ff",
+            20,
+            1.6,
+          );
+          return;
+        }
+        S.why = why;
+        say(sx() + 20, S.y - 62, why, "#ff9d92", 22, 1.6);
+        S.hp--;
+        S.combo = 0;
+        S.lost = true;
+        burst(x, S.y, "#e2483d", 22, 200);
+        snd.noise(0.3, 0.4, 500);
+        snd.tone(180, 0.3, "sawtooth", 0.15, -110);
+        hud();
+        if (S.hp <= 0) finish(false);
+        else if (save.items.heal)
+          say(W / 2, H * 0.82, "Аптечка: кнопка 1", "#ffc45e", 20, 2);
+      }
+      function burst(x, y, c, n, v) {
+        for (let i = 0; i < n; i++) {
+          const a = rnd(0, TAU),
+            s = rnd(0.2, 1) * v;
+          S.parts.push({
+            x,
+            y,
+            vx: Math.cos(a) * s,
+            vy: Math.sin(a) * s - 40,
+            l: 0,
+            m: rnd(0.35, 0.8),
+            c,
+            r: rnd(1.5, 3.6),
+          });
+        }
+      }
+      function say(x, y, s, c, size, m, world = false) {
+        // новая надпись на том же месте экрана заменяет старую
+        if (!world)
+          S.texts = S.texts.filter(
+            (t) => t.world || Math.abs(t.y - y) > 24 || Math.abs(t.x - x) > 60,
+          );
+        S.texts.push({ x, y, s, c, size, m, l: 0, world });
+      }
+
+      /* ---------- Шаг игры ---------- */
+      function update(dt) {
+        S.t += dt;
+        S.cool -= dt;
+        S.inv -= dt;
+        S.shake -= dt;
+        // на узком экране летим медленнее: впереди видно меньше
+        S.speed =
+          Math.min(360, 205 + S.night * 14 + S.t * 0.55) *
+          pace() *
+          (1 + vips() * 0.1); // VIP: +10% за сани и +10% за оленей
+        S.cam += S.speed * dt;
+        if (S.twinT > 0 && (S.twinT -= dt) <= 0) throwGift(true);
+
+        // сани
+        const f = 1 + perk("deer") * 0.22 + (save.deer === "polar" ? 0.15 : 0);
+        S.vy = clamp(S.vy + (up ? -980 : 720) * f * dt, -330 * f, 310 * f);
+        const sway =
+          S.wx === "storm"
+            ? Math.sin(S.t * 1.7) * Math.sin(S.t * 0.6 + 1) * 300
+            : 0; // > 0 тянет вниз
+        S.vy += sway * dt;
+        S.y += S.vy * dt;
+        if (S.y < 46) {
+          S.y = 46;
+          S.vy = Math.max(0, S.vy);
+        }
+        const px = S.cam + sx();
+        spawnHouses();
+        let floor = 26,
+          what = "Задел землю";
+        for (const o of S.houses)
+          for (const d of [-36, 0, 52]) {
+            const h = roofH(o, px + d);
+            if (h > floor) {
+              floor = h;
+              what = "Задел крышу";
+            }
+            if (Math.abs(px + d - o.ch.x) < o.ch.w / 2 && o.ch.top > floor) {
+              floor = o.ch.top;
+              what = "Задел трубу";
+            }
+          }
+        if (S.y + 20 > H - floor) {
+          S.y = H - floor - 20;
+          S.vy = -340;
+          hurt(what + (sway > 100 ? ": прижала метель" : ""));
+          if (mode !== "play") return;
+        }
+
+        // подарки
+        for (const q of S.gifts) {
+          const y0 = q.y;
+          stepGift(q, dt);
+          q.a += 4 * dt;
+          if (perk("magnet")) {
+            let bestD = 60 + perk("magnet") * 35,
+              t = null;
+            for (const o of S.houses)
+              if (o.ch.want && !o.ch.done && q.y < H - o.ch.top) {
+                const d = Math.abs(o.ch.x - q.x);
+                if (d < bestD) {
+                  bestD = d;
+                  t = o.ch;
+                }
+              }
+            if (t) q.x += clamp(t.x - q.x, -1, 1) * 62 * perk("magnet") * dt;
+          }
+          q.x += q.vx * dt;
+          q.y += q.vy * dt;
+          for (const o of S.houses) {
+            const c = o.ch,
+              top = H - c.top;
+            if (
+              Math.abs(q.x - c.x) < c.w / 2 + 6 &&
+              y0 <= top &&
+              q.y >= top - 4
+            ) {
+              q.dead = true;
+              if (c.want && !c.done) hitChimney(c);
+              else miss(q, top, c);
+              break;
+            }
+            const r = roofH(o, q.x);
+            if (r && q.y > H - r) {
+              q.dead = true;
+              miss(q, H - r);
+              break;
+            }
+          }
+          if (!q.dead && q.y > H - 8) {
+            q.dead = true;
+            miss(q, H - 10);
+          }
+        }
+
+        if (S.boss) {
+          updateBoss(dt);
+          if (mode !== "play") return;
+        }
+
+        // препятствия
+        if (!(S.boss && S.boss.hp <= 0) && (S.foeT -= dt) <= 0) {
+          spawnFoe();
+          S.foeT =
+            rnd(1.5, 3) *
+            (S.boss ? 2 : 1) *
+            Math.max(0.5, 1.15 - S.night * 0.1);
+        }
+        for (const e of S.foes) {
+          let r = e.r;
+          if (e.kind === "owl") {
+            e.x -= 75 * dt;
+            e.p += dt * 2.6;
+            e.y = e.y0 + Math.sin(e.p) * 34;
+          }
+          if (e.kind === "ball") {
+            e.x += (S.speed + 270) * dt;
+            e.p += dt * 7;
+            if (e.x > S.cam + W + 60) e.dead = true;
+          }
+          if (e.kind === "cloud") {
+            e.x -= 18 * dt;
+            e.p += dt;
+          }
+          if (e.kind === "rocket") {
+            e.t += dt;
+            if (e.st === "wait") {
+              r = 0;
+              if (e.x < S.cam + W * 0.8) {
+                e.st = "fuse";
+                e.t = 0;
+              }
+            } else if (e.st === "fuse") {
+              r = 0;
+              if (e.t > 0.7) {
+                e.st = "fly";
+                snd.tone(300, 0.5, "sine", 0.07, 900);
+              }
+            } else if (e.st === "fly") {
+              e.y -= 330 * dt;
+              S.parts.push({
+                x: e.x,
+                y: e.y + 12,
+                vx: rnd(-20, 20),
+                vy: 60,
+                l: 0,
+                m: 0.4,
+                c: "#ffb04a",
+                r: 2.4,
+              });
+              if (e.y < e.ty) {
+                e.st = "boom";
+                e.t = 0;
+                for (const c of ["#ff7d6b", "#ffd36b", "#8fd6ff"])
+                  burst(e.x, e.y, c, 14, 240);
+                snd.noise(0.35, 0.22, 1400);
+              }
+            } else {
+              r = 48;
+              if (e.t > 0.3) e.dead = true;
+            }
+          }
+          if (r && Math.hypot((e.x - px - 8) * 0.72, e.y - S.y) < r + 17) {
+            hurt(
+              e.kind === "rocket"
+                ? e.st === "boom"
+                  ? "Попал под фейерверк"
+                  : "Задел ракету"
+                : {
+                    owl: "Задел сову",
+                    cloud: "Влетел в тучу",
+                    ball: "Попал снежок",
+                  }[e.kind],
+            );
+            if (mode !== "play") return;
+          }
+        }
+
+        // звёзды и какао
+        if ((S.itemT -= dt) <= 0) {
+          S.itemT = rnd(2.4, 4.2);
+          const y = rnd(80, H * 0.5),
+            x = S.cam + W + 40;
+          if (S.hp < S.maxHp && Math.random() < 0.18)
+            S.items.push({ kind: "cocoa", x, y, p: 0 });
+          else
+            for (let i = 0; i < 4; i++)
+              S.items.push({
+                kind: "star",
+                x: x + i * 42,
+                y: y + Math.sin(i * 0.9) * 26,
+                p: i * 0.6,
+              });
+        }
+        for (const i of S.items) {
+          i.p += dt * 4;
+          if (Math.hypot((i.x - px - 8) * 0.7, i.y - S.y) < 32) {
+            i.dead = true;
+            if (i.kind === "star") {
+              S.score += 2 * (1 + perk("star"));
+              burst(i.x, i.y, "#ffe08a", 5, 80);
+              snd.tone(1320, 0.1, "sine", 0.08);
+              countStar(i.x, i.y);
+            } else {
+              S.hp = Math.min(S.maxHp, S.hp + 1);
+              say(i.x, i.y - 20, "Какао: +1 сердце", "#ffc45e", 20, 1.1, true);
+              snd.tone(660, 0.3, "sine", 0.2, 300);
+            }
+            hud();
+          }
+        }
+        tickFx(dt);
+        const vis = (o) => !o.dead && o.x > S.cam - 260;
+        S.houses = S.houses.filter(vis);
+        S.gifts = S.gifts.filter(vis);
+        S.foes = S.foes.filter(vis);
+        S.items = S.items.filter(vis);
+        for (const o of S.houses) if (o.ch.done) o.ch.done += dt;
+        clockHud();
+        // ворота ставим так, чтобы сани долетели до них ровно к рассвету
+        if (!S.boss && !S.gate && NIGHT - S.t < 5)
+          S.gate = S.cam + sx() + S.speed * (NIGHT - S.t);
+        if (S.gate ? S.cam + sx() >= S.gate : S.t >= NIGHT) {
+          if (S.gate && won())
+            for (const c of ["#ff7d6b", "#ffd36b", "#8fd6ff", "#8fe0a8"])
+              burst(S.gate, S.y, c, 22, 340);
+          finish(true);
+        }
+      }
+      function tickFx(dt) {
+        for (const p of S.parts) {
+          p.l += dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 190 * dt;
+        }
+        for (const t of S.texts) {
+          t.l += dt;
+          if (t.world) t.y -= 38 * dt;
+        }
+        S.parts = S.parts.filter((p) => p.l < p.m);
+        S.texts = S.texts.filter((t) => t.l < t.m);
+      }
+
+      /* ---------- Интерфейс ---------- */
+      function hud() {
+        $("coins").textContent = save.coins;
+        belt();
+        $("score").textContent = S.score;
+        $("mult").textContent =
+          S.combo > 1 ? `серия ${S.combo} · ×${multOf(S.combo)}` : "";
+        $("quota").textContent = `Подарки ${S.given} / ${S.quota}`;
+        $("quota").className = "quota" + (S.given >= S.quota ? " ok" : "");
+        $("hearts").innerHTML =
+          "♥".repeat(Math.max(0, S.hp)) +
+          "<i>" +
+          "♥".repeat(S.maxHp - Math.max(0, S.hp)) +
+          "</i>";
+        if (S.boss) {
+          $("quota").textContent =
+            S.boss.hp > 0
+              ? `Вьюга: ${S.boss.hp} / ${S.boss.max}`
+              : "Вьюга побеждена";
+          $("quota").className = "quota" + (S.boss.hp > 0 ? "" : " ok");
+        }
+        $("stars").textContent = perk("star")
+          ? `★ ${S.starN} / ${starNeed(perk("star"))}`
+          : "";
+        $("order").textContent = "Заказ: " + ORDERS[S.order].hud();
+        $("order").className = "order" + (S.orderDone ? " ok" : "");
+        clockHud();
+      }
+      function clockHud() {
+        const f = force(),
+          wx =
+            Math.abs(f) > 40
+              ? "Ветер " +
+                (f > 0 ? "→" : "←") +
+                (Math.abs(f) > 220 ? " сильный" : "")
+              : S.wx === "wind"
+                ? "Ветер стих"
+                : WX[S.wx].name;
+        if ($("wx").textContent !== wx) $("wx").textContent = wx;
+        const m = 22 * 60 + Math.floor(Math.min(1, S.t / NIGHT) * 48) * 10;
+        const s =
+          String(Math.floor(m / 60) % 24).padStart(2, "0") +
+          ":" +
+          String(m % 60).padStart(2, "0");
+        if ($("clock").textContent !== s) $("clock").textContent = s;
+      }
+      // удержанная клавиша или поспешный клик не должны нажать кнопку только что открытого окна
+      let guard = 0;
+      $("card").addEventListener(
+        "click",
+        (e) => {
+          if (performance.now() < guard) {
+            e.stopPropagation();
+            e.preventDefault();
+          }
+        },
+        true,
+      );
+      function show(html) {
+        snd.sync(); // открылось окно: песню останавливаем сразу, не дожидаясь кадра
+        $("belt").hidden = true;
+        $("overlay").scrollTop = 0;
+        $("card").innerHTML = html;
+        $("overlay").hidden = false;
+        const b = $("card").querySelector("button");
+        if (b) b.focus({ preventScroll: true });
+      }
+      function menu() {
+        mode = "menu";
+        S = null;
+        snd.preview = false;
+        $("hud").hidden = true;
+        show(`<h1>Ночная доставка</h1>
+    <p>Долетите до финиша за 9 ночей: бросайте подарки в трубы со светящейся стрелкой и не задевайте крыши.</p>
+    <button class="main start" id="go">Начать игру</button>
+    <div class="row small"><button class="alt" id="toShop">Магазин</button><button class="alt" id="toSong">Своя песня</button>
+      <span class="purse"><span class="coin"></span>${save.coins}</span>${best ? `<span class="purse">Рекорд: ${best}</span>` : ""}</div>
+    <div class="keys">
+      <span class="kb"><kbd>Пробел</kbd> или <kbd>↑</kbd></span><span class="kb">держать, чтобы набирать высоту</span>
+      <span class="kb"><kbd>↓</kbd> или <kbd>Enter</kbd></span><span class="kb">бросить подарок</span>
+      <span><span class="kb"><kbd>Мышь</kbd> или палец</span><span class="touch">Пальцем</span></span><span>левая половина экрана поднимает сани, правая бросает</span>
+      <span class="kb"><kbd>N</kbd> и <kbd>M</kbd></span><span class="kb">другая песня и выключить звук</span>
+      <span class="kb"><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span><span class="kb">способности из магазина</span>
+    </div>`);
+        $("go").onclick = () => {
+          snd.init();
+          newRun();
+        };
+        $("toShop").onclick = shop;
+        $("toSong").onclick = songScreen;
+      }
+      function shop(focus) {
+        mode = "shop";
+        S = null;
+        $("hud").hidden = true;
+        const btn = (key, label, off) =>
+          `<button data-k="${key}" ${off ? "disabled" : ""}>${label}</button>`;
+        const cost = (p) => `<span class="coin"></span>${p}`;
+        const top = $("overlay").scrollTop;
+        show(`<div class="shop"><h2>Магазин</h2><div class="coins"><span class="coin"></span>${save.coins}</div>
+    <h3>Способности: покупаются про запас, до ${MAX_ITEMS} штук</h3>
+    ${ITEMS.map((i, n) => `<div class="item"><div class="ico">${i.icon}</div><div><b>${i.name} · ${save.items[i.id]}</b><small>${i.text} Кнопка ${n + 1}.</small></div>${save.items[i.id] >= MAX_ITEMS ? btn("item:" + i.id, "Полно", true) : btn("item:" + i.id, cost(i.price), save.coins < i.price)}</div>`).join("")}
+    ${Object.keys(SHOP)
+      .map(
+        (k) =>
+          `<h3>${SHOP[k].title}</h3>` +
+          SHOP[k].list
+            .map((o) => {
+              const has = save.owned.includes(o.id),
+                on = save[k] === o.id;
+              return `<div class="item ${on ? "on" : ""}"><canvas width="184" height="104" data-k="${k}" data-id="${o.id}"></canvas><div><b>${o.name}</b><small>${o.text}</small></div>${on ? btn(k + ":" + o.id, "Выбрано", true) : has ? btn(k + ":" + o.id, "Выбрать") : btn(k + ":" + o.id, cost(o.price), save.coins < o.price)}</div>`;
+            })
+            .join(""),
+      )
+      .join("")}
+    <div class="row"><button class="main" id="go">В меню</button></div></div>`);
+        const main = g;
+        $("card")
+          .querySelectorAll("canvas")
+          .forEach((c) => {
+            const o = SHOP[c.dataset.k].list.find((o) => o.id === c.dataset.id);
+            g = c.getContext("2d");
+            if (c.dataset.k === "sled") {
+              g.setTransform(1.45, 0, 0, 1.45, 76, 68);
+              drawSled(o, 0);
+            } else {
+              g.setTransform(1.75, 0, 0, 1.75, 82, 68);
+              drawDeer(0, 0, 0.8, true, o);
+            }
+          });
+        g = main;
+        $("card")
+          .querySelectorAll(".item button")
+          .forEach((b) => (b.onclick = () => buy(b.dataset.k)));
+        $("go").onclick = menu;
+        if (typeof focus === "string") {
+          $("overlay").scrollTop = top;
+          const b = $("card").querySelector(`button[data-k="${focus}"]`);
+          (b && !b.disabled ? b : $("go")).focus({ preventScroll: true });
+        }
+      }
+      function buy(key) {
+        const [k, id] = key.split(":");
+        if (k === "item") {
+          const i = ITEMS.find((i) => i.id === id);
+          if (save.coins < i.price || save.items[id] >= MAX_ITEMS) return;
+          save.coins -= i.price;
+          save.items[id]++;
+        } else {
+          const o = SHOP[k].list.find((o) => o.id === id);
+          if (!save.owned.includes(id)) {
+            if (save.coins < o.price) return;
+            save.coins -= o.price;
+            save.owned.push(id);
+          }
+          save[k] = id;
+        }
+        persist();
+        snd.init();
+        snd.tone(880, 0.12, "sine", 0.15);
+        snd.tone(
+          1320,
+          0.25,
+          "sine",
+          0.12,
+          0,
+          snd.ctx ? snd.ctx.currentTime + 0.09 : 0,
+        );
+        shop(key);
+      }
+      function songScreen(note = "") {
+        mode = "song";
+        const o = snd.own;
+        show(`<h2>Своя песня</h2>
+    <p>${o ? 'Она будет играть во время полёта вместо обычных мелодий: <b id="song"></b>' : "Выберите аудиофайл с компьютера или телефона, например MP3. Он будет играть во время полёта вместо обычных мелодий и останется только на вашем устройстве."}</p>
+    <p id="note" role="status"></p>
+    <div class="row"><button class="main" id="pickSong">${o ? "Другой файл" : "Выбрать файл"}</button>
+      ${o ? `<button class="alt" id="listen">${snd.preview ? "Остановить" : "Послушать"}</button><button class="alt" id="drop">Убрать</button>` : ""}
+      <button class="alt" id="back">В меню</button></div><input type="file" id="file" accept="audio/*" hidden>`);
+        if (o) {
+          $("song").textContent = o.name;
+          $("listen").onclick = () => {
+            snd.preview = !snd.preview;
+            if (snd.preview) snd.play(SONGS.length);
+            songScreen();
+          };
+          $("drop").onclick = () => {
+            snd.preview = false;
+            snd.dropOwn();
+            songDb("readwrite", (t) => t.delete("own")).catch(() => {});
+            songScreen("Снова играют обычные мелодии.");
+          };
+        }
+        if (typeof note === "string") $("note").textContent = note;
+        $("back").onclick = menu;
+        $("pickSong").onclick = () => $("file").click();
+        $("file").onchange = (e) => {
+          const f = e.target.files[0];
+          if (f) loadSong(f);
+        };
+      }
+      async function loadSong(f) {
+        // сначала убеждаемся, что браузер умеет играть этот файл
+        const probe = new Audio(),
+          url = URL.createObjectURL(f);
+        const good = await new Promise((ok) => {
+          probe.oncanplay = () => ok(true);
+          probe.onerror = () => ok(false);
+          setTimeout(() => ok(false), 8000);
+          probe.src = url;
+        });
+        probe.removeAttribute("src");
+        URL.revokeObjectURL(url);
+        if (mode !== "song") return;
+        if (!good)
+          return songScreen(
+            "Этот файл не воспроизводится. Попробуйте MP3, M4A, OGG или WAV.",
+          );
+        snd.setOwn(f.name, f);
+        snd.preview = true;
+        snd.play(SONGS.length);
+        let note = "Готово, песня сохранена.";
+        try {
+          await songDb("readwrite", (t) =>
+            t.put({ name: f.name, blob: f }, "own"),
+          );
+        } catch {
+          note =
+            "Песня работает, но сохранить её не удалось: после закрытия вкладки выберите файл снова.";
+        }
+        if (mode === "song") songScreen(note);
+      }
+      function stats() {
+        return `<div class="stats"><div><b>${S.score}</b>очков</div><div><b>${S.total}</b>доставлено</div><div><b>${S.topCombo}</b>лучшая серия</div></div>`;
+      }
+      function choosePerk(left, bonus, title) {
+        const n = S.night + 1,
+          pool = PERKS.filter((p) => perk(p.id) < p.max),
+          three = [];
+        while (three.length < 3 && pool.length)
+          three.push(pool.splice((Math.random() * pool.length) | 0, 1)[0]);
+        // всё уже собрано: вместо пустого списка даём очки
+        if (!three.length)
+          three.push({
+            id: "points",
+            icon: "🏆",
+            name: "200 очков",
+            text: "Все улучшения уже собраны.",
+          });
+        const next = isBoss(n)
+          ? "Дальше ждёт Снежная вьюга."
+          : `Следующий план: ${quotaFor(n)}, погода: ${WX[S.nextWx].text}.`;
+        show(`<h2>${title ? title : bonus === null ? "И ещё одно" : S.boss ? "Вьюга отступила" : `Ночь ${S.night} позади`}</h2>
+    <p>${title ? next : bonus === null ? "Награда за особый заказ." : `Премия: ${bonus}. ${next}`} ${left > 1 ? "Заказ выполнен, поэтому улучшений будет два." : "Выберите, что взять с собой."}</p>
+    <div class="perks">${three.map((p) => `<button class="perk" data-p="${p.id}"><span>${p.icon}</span><b>${p.name}</b><small>${typeof p.text === "function" ? p.text() : p.text}</small></button>`).join("")}</div>`);
+        $("card")
+          .querySelectorAll(".perk")
+          .forEach(
+            (b) =>
+              (b.onclick = () => {
+                const id = b.dataset.p;
+                if (id === "points") {
+                  S.score += 200;
+                  hud();
+                } else S.perks[id] = perk(id) + 1;
+                if (id === "heart") {
+                  S.maxHp++;
+                  S.hp = S.maxHp;
+                  hud();
+                }
+                snd.init();
+                if (left > 1) {
+                  guard = performance.now() + 350;
+                  choosePerk(left - 1, null);
+                } else startNight();
+              }),
+          );
+      }
+      function record() {
+        if (S.score <= best) return false;
+        best = S.score;
+        try {
+          localStorage.setItem("night-delivery-best", best);
+        } catch {}
+        return true;
+      }
+      function victory() {
+        mode = "win";
+        save.coins += PRIZE;
+        persist();
+        hud();
+        const rec = record(),
+          picks = S.orderDone ? 2 : 1;
+        [523, 659, 784, 1046, 784, 1046, 1318].forEach(
+          (f, i) =>
+            snd.ctx &&
+            snd.tone(f, 0.5, "sine", 0.15, 0, snd.ctx.currentTime + 0.4 + i * 0.15),
+        );
+        show(`<h1>Финиш!</h1>
+    <p>Все ${FINAL} ночей позади, Вьюга побеждена, и город проснулся с подарками. ${rec ? "Это новый рекорд! " : ""}Награда: ${PRIZE} монет.</p>
+    ${stats()}<p>Заработано монет: ${save.coins - S.coins0}. Всего: ${save.coins}.</p>
+    <div class="row"><button class="main" id="go">Лететь дальше</button><button class="alt" id="toMenu">В меню</button></div>
+    <p>Дальше начнутся бесконечные ночи, все улучшения останутся с вами.</p>`);
+        $("go").onclick = () => {
+          S.endless = true;
+          mode = "perk";
+          guard = performance.now() + 350;
+          choosePerk(picks, null, "Летим дальше");
+        };
+        $("toMenu").onclick = menu;
+      }
+      function finish(dawn) {
+        up = false;
+        guard = performance.now() + 600;
+        if (dawn && won()) {
+          mode = "perk";
+          if (S.order === "whole" && !S.lost) S.orderDone = true;
+          const bonus =
+            Math.max(0, S.given - S.quota) * 5 + S.hp * 10 + (S.boss ? 100 : 0);
+          S.score += bonus;
+          hud();
+          [523, 659, 784, 1046].forEach(
+            (f, i) =>
+              snd.ctx &&
+              snd.tone(
+                f,
+                0.35,
+                "sine",
+                0.15,
+                0,
+                snd.ctx.currentTime + i * 0.11,
+              ),
+          );
+          S.nextWx = wxFor(S.night + 1, S.wx);
+          if (S.night === FINAL && !S.endless) victory();
+          else choosePerk(S.orderDone ? 2 : 1, bonus);
+          return;
+        }
+        mode = "over";
+        const rec = record();
+        [392, 330, 262].forEach(
+          (f, i) =>
+            snd.ctx &&
+            snd.tone(
+              f,
+              0.4,
+              "triangle",
+              0.15,
+              0,
+              snd.ctx.currentTime + i * 0.17,
+            ),
+        );
+        show(`<h2>${dawn ? "Рассвело слишком рано" : "Сани сломались"}</h2>
+    <p>${dawn ? (S.boss ? `Вьюга выстояла. Не хватило попаданий: ${S.boss.hp}.` : `До плана не хватило: ${S.quota - S.given}.`) : `Последний удар: ${S.why.toLowerCase()}. Вы продержались до ночи ${S.night}.`} ${rec ? "Зато это новый рекорд!" : `Рекорд: ${best}.`}</p>
+    ${stats()}<p>Заработано монет: ${save.coins - S.coins0}. Всего: ${save.coins}.</p>
+    <div class="row"><button class="main" id="go">Ещё раз</button><button class="alt" id="toShop">Магазин</button><button class="alt" id="toMenu">В меню</button></div>`);
+        $("go").onclick = () => {
+          snd.init();
+          newRun();
+        };
+        $("toShop").onclick = shop;
+        $("toMenu").onclick = menu;
+      }
+      function pause() {
+        if (mode === "play") {
+          mode = "pause";
+          up = false;
+          snd.preview = false;
+          show(`<h2>Пауза</h2>${stats()}<button class="main" id="go">Продолжить</button>
+      <p>Песня: <b id="song"></b></p><button class="alt" id="skip">Другая песня</button>`);
+          $("song").textContent = snd.name();
+          $("go").onclick = pause;
+          $("skip").onclick = () => snd.skip();
+        } else if (mode === "pause") {
+          mode = "play";
+          belt();
+          $("overlay").hidden = true;
+          document.activeElement.blur();
+          snd.init();
+        }
+      }
+
+      /* ---------- Рисование ---------- */
+      const SKY = [
+        // время, верх, низ
+        [0, [30, 27, 66], [142, 82, 112]],
+        [0.22, [15, 18, 46], [54, 58, 110]],
+        [0.72, [17, 24, 56], [58, 76, 126]],
+        [1, [66, 84, 146], [246, 166, 128]],
+      ];
+      function skyAt(t) {
+        let i = 0;
+        while (i < SKY.length - 2 && t > SKY[i + 1][0]) i++;
+        const a = SKY[i],
+          b = SKY[i + 1],
+          k = clamp((t - a[0]) / (b[0] - a[0]), 0, 1);
+        return [1, 2].map(
+          (n) => `rgb(${a[n].map((v, j) => lerp(v, b[n][j], k) | 0)})`,
+        );
+      }
+      function ell(x, y, rx, ry, c, a = 0) {
+        g.fillStyle = c;
+        g.beginPath();
+        g.ellipse(x, y, rx, ry, a, 0, TAU);
+        g.fill();
+      }
+      function line(c, w, ...p) {
+        g.strokeStyle = c;
+        g.lineWidth = w;
+        g.beginPath();
+        g.moveTo(p[0], p[1]);
+        for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
+        g.stroke();
+      }
+      function glow(x, y, r, c) {
+        const q = g.createRadialGradient(x, y, 0, x, y, r);
+        q.addColorStop(0, c);
+        q.addColorStop(1, c.slice(0, 7) + "00");
+        g.fillStyle = q;
+        g.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      function backdrop(t, cam) {
+        const [a, b] = skyAt(t),
+          q = g.createLinearGradient(0, 0, 0, H);
+        q.addColorStop(0, a);
+        q.addColorStop(1, b);
+        g.fillStyle = q;
+        g.fillRect(-20, -20, W + 40, H + 40);
+        const dark = clamp(Math.min(t * 5 + 0.3, (1 - t) * 4), 0, 1);
+        for (const s of stars) {
+          g.globalAlpha = dark * (0.55 + 0.45 * Math.sin(clockT * 1.6 + s.p));
+          ell(s.x * W, s.y * H, s.r, s.r, "#fff");
+        }
+        // северное сияние
+        for (let k = 0; k < 2; k++) {
+          g.globalAlpha = dark * 0.13;
+          g.fillStyle = k ? "#7ad8c4" : "#a98af0";
+          g.beginPath();
+          for (let x = -30; x <= W + 30; x += 30)
+            g.lineTo(
+              x,
+              H * (0.2 + k * 0.08) +
+                Math.sin(x * 0.006 + clockT * 0.25 + k * 2) * 34,
+            );
+          for (let x = W + 30; x >= -30; x -= 30)
+            g.lineTo(
+              x,
+              H * (0.36 + k * 0.06) +
+                Math.sin(x * 0.008 + clockT * 0.2 + k) * 24,
+            );
+          g.fill();
+        }
+        g.globalAlpha = 1;
+        const mx = W * (0.9 - t * 0.3),
+          my = H * (0.24 + Math.abs(t - 0.5) * 0.3);
+        glow(mx, my, 120, "#fff3cf44");
+        ell(mx, my, 34, 34, "#fbf1d3");
+        ell(mx - 9, my - 6, 7, 6, "#e8dcb8");
+        ell(mx + 11, my + 9, 5, 4, "#e8dcb8");
+        // дальние холмы и город
+        g.fillStyle = "#252a55aa";
+        g.beginPath();
+        g.moveTo(0, H);
+        for (let x = 0; x <= W + 24; x += 24) {
+          const u = x + cam * 0.07;
+          g.lineTo(
+            x,
+            H * 0.69 - Math.sin(u * 0.006) * 38 - Math.sin(u * 0.017) * 14,
+          );
+        }
+        g.lineTo(W + 24, H);
+        g.fill();
+        const step = 62,
+          off = cam * 0.28,
+          i0 = Math.floor(off / step);
+        for (let i = i0; i < i0 + W / step + 2; i++) {
+          const r = Math.abs(Math.sin(i * 127.1) * 43758.5) % 1,
+            h = H * (0.16 + r * 0.18),
+            x = i * step - off;
+          g.fillStyle = "#1d2247";
+          g.fillRect(x, H - h, step - 5, h);
+          if (r > 0.45) {
+            g.beginPath();
+            g.moveTo(x - 3, H - h);
+            g.lineTo(x + step / 2 - 2, H - h - 24);
+            g.lineTo(x + step - 2, H - h);
+            g.fill();
+          }
+          g.fillStyle = "#ffc87055";
+          for (let n = 0; n < 4; n++)
+            if ((r * 97 * (n + 1)) % 1 > 0.5)
+              g.fillRect(
+                x + 10 + (n % 2) * 24,
+                H - h + 14 + (n >> 1) * 26,
+                7,
+                10,
+              );
+        }
+      }
+      function drawHouse(o) {
+        const x = o.x - S.cam,
+          y = H - o.h,
+          c = o.ch,
+          cx = c.x - S.cam,
+          cy = H - c.top;
+        if (x > W + 20 || x + o.w < -20) return;
+        // труба позади крыши
+        g.fillStyle = "#7a4650";
+        g.fillRect(cx - c.w / 2 + 3, cy, c.w - 6, c.top - o.h + 4);
+        g.fillStyle = "#5f3541";
+        for (let i = 0; i < 3; i++)
+          g.fillRect(cx - c.w / 2 + 3 + (i % 2) * 14, cy + 12 + i * 9, 13, 2);
+        g.fillStyle = "#8d5560";
+        g.fillRect(cx - c.w / 2, cy, c.w, 8);
+        g.fillStyle = "#f3f0e6";
+        g.beginPath();
+        g.roundRect(cx - c.w / 2 - 2, cy - 5, c.w + 4, 7, 4);
+        g.fill();
+        g.fillStyle = o.wall;
+        g.fillRect(x, y, o.w, o.h);
+        if (o.gable) {
+          g.beginPath();
+          g.moveTo(x, y + 1);
+          g.lineTo(x + o.w / 2, y - o.rise);
+          g.lineTo(x + o.w, y + 1);
+          g.fill();
+          g.lineCap = "round";
+          g.lineJoin = "round";
+          line(
+            "#f3f0e6",
+            11,
+            x - 4,
+            y + 2,
+            x + o.w / 2,
+            y - o.rise,
+            x + o.w + 4,
+            y + 2,
+          );
+          g.lineJoin = "miter";
+        } else {
+          g.fillStyle = "#f3f0e6";
+          g.beginPath();
+          g.roundRect(x - 5, y - 6, o.w + 10, 13, 6);
+          g.fill();
+          for (let i = 14; i < o.w - 10; i += 31)
+            ell(x + i, y + 6, 8, 5 + ((i * 7) % 6), "#f3f0e6");
+        }
+        const cheer = c.done > 0;
+        for (const w of o.wins) {
+          const on = w.on || cheer;
+          g.fillStyle = on ? w.hue : "#1c2145";
+          g.fillRect(x + w.x, y + w.y, 17, 23);
+          g.fillStyle = o.wall;
+          g.fillRect(x + w.x + 7.5, y + w.y, 2, 23);
+          g.fillRect(x + w.x, y + w.y + 10, 17, 2);
+          g.fillStyle = "#f3f0e6";
+          g.fillRect(x + w.x - 2, y + w.y + 23, 21, 3);
+        }
+        if (c.want && !c.done) {
+          const col = c.gold ? "#ffc45e" : "#8ff0b4",
+            b = calm ? 0 : Math.sin(clockT * 6) * 4;
+          glow(cx, cy - 4, 46, col + "66");
+          g.fillStyle = col;
+          g.beginPath();
+          g.moveTo(cx - 11, cy - 34 + b);
+          g.lineTo(cx + 11, cy - 34 + b);
+          g.lineTo(cx, cy - 18 + b);
+          g.fill();
+          if (c.gold) star(cx, cy - 46 + b, 9, col);
+        } else if (!c.want)
+          for (let i = 0; i < 3; i++) {
+            // занятая труба дымит
+            const k = (clockT * 0.4 + i / 3 + o.w) % 1;
+            g.globalAlpha = 0.28 * (1 - k);
+            ell(
+              cx + Math.sin(k * 5 + i) * 7 - k * 12,
+              cy - 8 - k * 46,
+              6 + k * 11,
+              6 + k * 9,
+              "#c9cde6",
+            );
+            g.globalAlpha = 1;
+          }
+      }
+      function star(x, y, r, c, a = 0) {
+        g.fillStyle = c;
+        g.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const q = a - Math.PI / 2 + (i * Math.PI) / 5,
+            s = i % 2 ? r * 0.46 : r;
+          g.lineTo(x + Math.cos(q) * s, y + Math.sin(q) * s);
+        }
+        g.fill();
+      }
+      function drawGift(x, y, a, c, s = 9) {
+        g.save();
+        g.translate(x, y);
+        g.rotate(a);
+        g.fillStyle = c;
+        g.fillRect(-s, -s, s * 2, s * 2);
+        g.fillStyle = "#ffe9a8";
+        g.fillRect(-2, -s, 4, s * 2);
+        g.fillRect(-s, -2, s * 2, 4);
+        ell(-4, -s - 2, 4, 3, "#ffe9a8", 0.5);
+        ell(4, -s - 2, 4, 3, "#ffe9a8", -0.5);
+        g.restore();
+      }
+      function crown(x, y, k) {
+        g.fillStyle = "#ffd75e";
+        g.beginPath();
+        for (const [a, b] of [
+          [-7, 4],
+          [-8, -5],
+          [-3.5, -1],
+          [0, -8],
+          [3.5, -1],
+          [8, -5],
+          [7, 4],
+        ])
+          g.lineTo(x + a * k, y + b * k);
+        g.fill();
+        ell(x, y + 1.5 * k, 1.5 * k, 1.5 * k, "#e2483d");
+      }
+      function drawDeer(x, y, ph, nose, c = skin("deer")) {
+        g.save();
+        g.translate(x, y);
+        g.lineCap = "round";
+        const s = Math.sin(ph) * 8,
+          k = Math.cos(ph) * 7;
+        line(c.far, 3.4, -9, 4, -12 - s, 17);
+        line(c.far, 3.4, 8, 4, 12 + k, 16);
+        line(c.leg, 3.6, -11, 3, -12 + s, 18);
+        line(c.leg, 3.6, 10, 3, 13 - k, 17);
+        ell(0, 0, 16, 8.5, c.fur);
+        ell(-16, -3, 4, 3, "#f0e3cd", -0.5);
+        line(c.fur, 8, 11, -3, 18, -14);
+        ell(22, -17, 8, 5.4, c.fur, 0.25);
+        ell(14, -20, 4.5, 2.2, c.leg, -0.5);
+        line(c.horn, 2.2, 18, -21, 14, -32, 8, -36);
+        line(c.horn, 2.2, 15, -29, 20, -36);
+        line(c.horn, 2, 20, -21, 21, -30, 26, -35);
+        ell(23, -18.5, 1.3, 1.5, "#1b1420");
+        line("#e2483d", 3, 10, -8, 17, -4);
+        if (c.vip) crown(19, -25, 0.8);
+        if (nose) {
+          glow(30, -15, 20, "#ff5a4ab0");
+          ell(29.5, -15, 3, 3, "#ff5a4a");
+        } else ell(29.5, -15, 2, 2, "#3a2420");
+        g.restore();
+      }
+      // мешок, возница и сани
+      function drawSled(c, vy) {
+        g.lineCap = "round";
+        g.lineJoin = "round";
+        ell(-24, -14, 15, 16, "#8a5a3c");
+        ell(-24, -29, 5, 4, "#734830");
+        drawGift(-15, -30, 0.3, "#4fb286", 5);
+        drawGift(-33, -27, -0.4, "#5a9be0", 5);
+        ell(2, -12, 11, 13, "#c93a33");
+        line("#c93a33", 6, 5, -14, 17, -9);
+        ell(18, -9, 3.6, 3.6, "#f3f0e6");
+        ell(4, -27, 8, 8, "#f2c6a4");
+        ell(6, -21, 8.5, 7.5, "#f3f0e6");
+        ell(12, -27, 2, 1.7, "#e08d78");
+        ell(7.5, -29, 1.2, 1.5, "#1b1420");
+        g.fillStyle = "#c93a33";
+        g.beginPath();
+        g.moveTo(-5, -32);
+        g.quadraticCurveTo(2, -48, -15 - vy * 0.008, -42 - vy * 0.02);
+        g.quadraticCurveTo(6, -52, 12, -33);
+        g.fill();
+        line("#f3f0e6", 5, -4, -32, 11, -33);
+        ell(-15 - vy * 0.008, -42 - vy * 0.02, 4, 4, "#f3f0e6");
+        g.fillStyle = c.body;
+        g.beginPath();
+        g.moveTo(-42, -17);
+        g.quadraticCurveTo(-37, 7, -22, 8);
+        g.lineTo(14, 8);
+        g.quadraticCurveTo(27, 5, 25, -9);
+        g.quadraticCurveTo(14, -1, 2, -4);
+        g.quadraticCurveTo(-24, -5, -42, -17);
+        g.fill();
+        line(c.trim, 2.4, -42, -17, -24, -6, 2, -4, 15, -3, 25, -9);
+        line(c.trim, 3, -36, 17, 22, 17, 31, 13, 32, 7);
+        line(c.trim, 2.4, -20, 8, -22, 17);
+        line(c.trim, 2.4, 10, 8, 12, 17);
+        if (c.vip) crown(-6, 2, 0.75);
+      }
+      function drawGate() {
+        if (!S.gate) return;
+        const x = S.gate - S.cam,
+          w = 210,
+          top = H * 0.2,
+          l = x - w / 2;
+        if (l > W + 20 || l + w < -20) return;
+        for (const p of [l, l + w - 9]) {
+          g.fillStyle = "#f3f0e6";
+          g.fillRect(p, top, 9, H - top);
+          g.fillStyle = "#e2483d";
+          for (let y = top + 10; y < H; y += 44) g.fillRect(p, y, 9, 22);
+          ell(p + 4.5, top - 5, 9, 9, "#ffc45e");
+        }
+        g.fillStyle = "#e2483d";
+        g.fillRect(l, top + 6, w, 52);
+        for (let i = 0; i < w / 10; i++)
+          for (const k of [0, 1]) {
+            g.fillStyle = (i + k) % 2 ? "#14182f" : "#f3f0e6";
+            g.fillRect(l + i * 10, top + 6 + k * 44, 10, 8);
+          }
+        g.fillStyle = "#fff";
+        g.textAlign = "center";
+        g.font = '700 23px Bahnschrift, "Segoe UI", sans-serif';
+        g.fillText("ФИНИШ", x, top + 40);
+      }
+      function drawSleigh() {
+        if (S.inv > 0 && mode === "play" && Math.sin(S.inv * 26) > 0.45) return;
+        g.save();
+        g.translate(sx(), S.y);
+        g.rotate(clamp(S.vy / 1500, -0.2, 0.2));
+        g.lineCap = "round";
+        g.lineJoin = "round";
+        const ph = clockT * 11;
+        line("#d9a75e", 1.6, 18, -2, 48, -4, 74, -6);
+        drawDeer(42, 0, ph + 1.4, false);
+        drawDeer(72, -3, ph, true);
+        drawSled(skin("sled"), S.vy);
+        if (S.shield > 0) {
+          g.globalAlpha = 0.55;
+          g.strokeStyle = "#a9d8ff";
+          g.lineWidth = 2.5;
+          g.beginPath();
+          g.ellipse(18, -12, 86, 46, 0, 0, TAU);
+          g.stroke();
+          g.globalAlpha = 0.1;
+          g.fillStyle = "#a9d8ff";
+          g.fill();
+        }
+        g.restore();
+      }
+      function drawFoe(e) {
+        const x = e.x - S.cam,
+          y = e.y;
+        if (e.kind === "owl") {
+          const w = Math.sin(clockT * 12 + e.p) * 13;
+          g.fillStyle = "#8f8198";
+          for (const s of [-1, 1]) {
+            g.beginPath();
+            g.moveTo(x + s * 7, y - 6);
+            g.quadraticCurveTo(x + s * 22, y - 14 - w, x + s * 35, y - w);
+            g.quadraticCurveTo(x + s * 20, y + 5, x + s * 7, y + 7);
+            g.fill();
+          }
+          ell(x, y, 13, 16, "#b5a7b8");
+          ell(x, y + 5, 8, 9, "#e6dce2");
+          g.fillStyle = "#b5a7b8";
+          g.beginPath();
+          g.moveTo(x - 12, y - 8);
+          g.lineTo(x - 10, y - 21);
+          g.lineTo(x, y - 13);
+          g.lineTo(x + 10, y - 21);
+          g.lineTo(x + 12, y - 8);
+          g.fill();
+          for (const s of [-5, 5]) {
+            ell(x + s, y - 6, 5, 5, "#ffd45e");
+            ell(x + s - 1, y - 6, 2.3, 2.6, "#1b1420");
+          }
+          g.fillStyle = "#e8893c";
+          g.beginPath();
+          g.moveTo(x - 3, y - 2);
+          g.lineTo(x + 3, y - 2);
+          g.lineTo(x, y + 4);
+          g.fill();
+        } else if (e.kind === "ball") {
+          glow(x, y, 32, "#bfe4ff88");
+          ell(x, y, 13, 13, "#f3f8ff");
+          ell(x + Math.cos(e.p) * 5, y + Math.sin(e.p) * 5, 4, 3, "#b9d3ee");
+        } else if (e.kind === "cloud") {
+          const z = Math.sin(e.p * 3) > 0.55;
+          if (z) {
+            glow(x, y + 20, 80, "#cfc4ff66");
+            line(
+              "#ffe98a",
+              4,
+              x + 4,
+              y + 18,
+              x - 7,
+              y + 36,
+              x + 5,
+              y + 36,
+              x - 5,
+              y + 56,
+            );
+          }
+          for (const [a, b, r] of [
+            [-34, 6, 20],
+            [-12, -8, 27],
+            [16, -5, 25],
+            [37, 7, 18],
+            [2, 10, 24],
+          ])
+            ell(x + a, y + b, r, r * 0.8, z ? "#8d86b8" : "#5d5a86");
+        } else if (e.st !== "boom") {
+          g.fillStyle = "#e2483d";
+          g.fillRect(x - 5, y - 12, 10, 20);
+          g.fillStyle = "#ffc45e";
+          g.fillRect(x - 5, y - 4, 10, 4);
+          g.beginPath();
+          g.moveTo(x - 7, y - 12);
+          g.lineTo(x, y - 23);
+          g.lineTo(x + 7, y - 12);
+          g.fill();
+          if (e.st === "fuse") {
+            glow(x, y + 9, 20, "#ffd36bcc");
+            g.globalAlpha = 0.25 + 0.25 * Math.sin(e.t * 26);
+            g.setLineDash([5, 8]);
+            line("#ff9d7a", 2, x, y - 26, x, e.ty);
+            g.setLineDash([]);
+            g.beginPath();
+            g.arc(x, e.ty, 48, 0, TAU);
+            g.stroke();
+            g.globalAlpha = 1;
+          }
+        } else {
+          g.globalAlpha = 1 - e.t / 0.3;
+          glow(x, y, 80, "#fff0c0cc");
+          g.globalAlpha = 1;
+        }
+      }
+      function drawBoss() {
+        const b = S.boss;
+        if (!b) return;
+        const x = bossX(b),
+          y = b.y + Math.sin(clockT * 2) * 8,
+          fade = b.act === "dead" ? clamp(1 - b.t, 0, 1) : 1;
+        if (!fade) return;
+        const puff =
+          b.act === "inhale" ? 1 + b.t * 0.22 : b.act === "dead" ? 1 + b.t : 1;
+        if (b.act === "aim") {
+          g.globalAlpha = 0.35 + 0.3 * Math.sin(b.t * 24);
+          g.setLineDash([10, 9]);
+          line("#bfe4ff", 3, x + 50, b.ay, W, b.ay);
+          g.setLineDash([]);
+        }
+        if (b.act === "blow")
+          for (let i = 0; i < 16; i++) {
+            const k = (clockT * 1.5 + i * 0.37) % 1,
+              ly = y - 70 + i * 17;
+            g.globalAlpha = 0.5 * (1 - k);
+            line("#e4f3ff", 2.5, x + 50 + k * W, ly, x + 110 + k * W, ly + 5);
+          }
+        g.globalAlpha = fade;
+        glow(x, y, 130, "#a9d8ff66");
+        g.save();
+        g.translate(x, y);
+        g.scale(puff, puff);
+        const col = b.flash > 0 ? "#ffffff" : "#c4dcf4";
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * TAU + clockT * 1.3;
+          ell(
+            Math.cos(a) * 42,
+            Math.sin(a) * 40,
+            23,
+            19,
+            i % 2 ? "#9dbfe2" : "#b1cfec",
+          );
+        }
+        ell(0, 0, 47, 45, col);
+        g.lineCap = "round";
+        g.strokeStyle = "#8fb3da";
+        g.lineWidth = 3;
+        for (const q of [30, 38]) {
+          g.beginPath();
+          g.arc(0, 0, q, clockT * 2 + q, clockT * 2 + q + 1.5);
+          g.stroke();
+        }
+        for (const e of [4, 28]) {
+          ell(e, -8, 7, 9, "#1d2850");
+          ell(e + 2, -10, 2.4, 3, "#fff");
+        }
+        line("#1d2850", 4.5, -6, -25, 9, -19);
+        line("#1d2850", 4.5, 38, -25, 23, -19);
+        if (b.act === "blow" || b.act === "inhale")
+          ell(22, 16, 8, 10, "#1d2850");
+        else {
+          g.strokeStyle = "#1d2850";
+          g.lineWidth = 4;
+          g.beginPath();
+          g.arc(17, 22, 11, Math.PI * 1.1, Math.PI * 1.9);
+          g.stroke();
+        }
+        g.restore();
+        g.globalAlpha = 1;
+        if (b.hp > 0) {
+          const w = Math.min(320, W * 0.5),
+            l = (W - w) / 2,
+            top = 112;
+          g.fillStyle = "#14182fcc";
+          g.beginPath();
+          g.roundRect(l - 3, top - 3, w + 6, 14, 7);
+          g.fill();
+          g.fillStyle = "#a9d8ff";
+          g.beginPath();
+          g.roundRect(l, top, Math.max(8, (w * b.hp) / b.max), 8, 4);
+          g.fill();
+        }
+      }
+      function drawWeather() {
+        if (S.wx === "fog") {
+          const q = g.createLinearGradient(W * 0.42, 0, W * 0.8, 0);
+          q.addColorStop(0, "#8d97bd00");
+          q.addColorStop(1, "#8d97bdf0");
+          // верхний край тумана набираем полосами, чтобы он таял, а не обрывался
+          for (let i = 0; i <= 24; i++) {
+            const y = H * (0.1 + i * 0.012),
+              h = i < 24 ? H * 0.012 : H;
+            g.globalAlpha = i / 24;
+            g.fillStyle = q;
+            g.fillRect(W * 0.42, y, W, h);
+            g.fillStyle = "#8d97bd55";
+            g.fillRect(-20, y, W + 40, h);
+          }
+        }
+        if (S.wx === "storm") {
+          g.fillStyle = "#dfe8fa";
+          g.globalAlpha = 0.16 + 0.12 * Math.sin(S.t * 0.9);
+          g.fillRect(-20, -20, W + 40, H + 40);
+          g.lineCap = "round";
+          for (let i = 0; i < 70; i++) {
+            const f = snow[i],
+              x = W - ((f.x * W + clockT * (520 + f.z * 420)) % (W + 60)),
+              y = (f.y * H + clockT * 170 * f.z) % H;
+            g.globalAlpha = 0.25 + f.z * 0.4;
+            line("#fff", f.z * 2.6, x, y, x + 24 * f.z, y - 8 * f.z);
+          }
+        }
+        g.globalAlpha = 1;
+      }
+      function drawAim() {
+        const full = S.night === 1 || perk("scope");
+        const q = { vx: S.speed * 0.8, vy: 70 + Math.max(0, S.vy) * 0.3 };
+        let x = S.cam + sx() - 24,
+          y = S.y + 16;
+        g.fillStyle = "#fff";
+        for (let i = 1; i < (full ? 90 : 20); i++) {
+          const d = 1 / 60;
+          stepGift(q, d);
+          x += q.vx * d;
+          y += q.vy * d;
+          if (
+            S.houses.some(
+              (o) =>
+                y > H - roofH(o, x) ||
+                (Math.abs(x - o.ch.x) < o.ch.w / 2 && y > H - o.ch.top),
+            )
+          )
+            break;
+          if (i % 4 === 0) {
+            g.globalAlpha = full ? 0.5 : 0.5 * (1 - i / 20);
+            g.beginPath();
+            g.arc(x - S.cam, y, 2, 0, TAU);
+            g.fill();
+          }
+        }
+        g.globalAlpha = 1;
+      }
+      function draw() {
+        g.setTransform(K, 0, 0, K, 0, 0);
+        const cam = S ? S.cam : clockT * 60,
+          t = S ? clamp(S.t / NIGHT, 0, 1) : 0.3;
+        g.save();
+        if (S && S.shake > 0 && mode === "play")
+          g.translate(rnd(-1, 1) * S.shake * 16, rnd(-1, 1) * S.shake * 16);
+        backdrop(t, cam);
+        if (S) {
+          drawGate();
+          for (const o of S.houses) drawHouse(o);
+          g.fillStyle = "#e4e6f2";
+          g.fillRect(-20, H - 9, W + 40, 30);
+          drawWeather();
+          for (const i of S.items) {
+            const x = i.x - S.cam,
+              y = i.y + Math.sin(i.p) * 4;
+            if (i.kind === "star") {
+              glow(x, y, 20, "#ffe08a55");
+              star(x, y, 10, "#ffe08a", Math.sin(i.p * 0.5) * 0.3);
+            } else {
+              glow(x, y, 36, "#ffc45e77");
+              g.strokeStyle = "#f3f0e6";
+              g.lineWidth = 3.5;
+              g.beginPath();
+              g.arc(x + 12, y, 6, 0, TAU);
+              g.stroke();
+              g.fillStyle = "#f3f0e6";
+              g.beginPath();
+              g.roundRect(x - 13, y - 11, 25, 23, 5);
+              g.fill();
+              ell(x - 0.5, y - 10, 11, 3.6, "#6b3f2a");
+              g.fillStyle = "#e2483d";
+              g.fillRect(x - 13, y - 1, 25, 5);
+            }
+          }
+          for (const e of S.foes) drawFoe(e);
+          drawBoss();
+          if (mode === "play") drawAim();
+          for (const q of S.gifts) drawGift(q.x - S.cam, q.y, q.a, q.c);
+          drawSleigh();
+          for (const p of S.parts) {
+            g.globalAlpha = 1 - p.l / p.m;
+            ell(p.x - S.cam, p.y, p.r, p.r, p.c);
+          }
+          g.globalAlpha = 1;
+        }
+        for (const f of snow) {
+          const x =
+              (((f.x * W +
+                drift * f.z -
+                cam * f.z * 0.5 +
+                Math.sin(clockT + f.p) * 14) %
+                W) +
+                W) %
+              W,
+            y = (f.y * H + clockT * (24 + 46 * f.z)) % H;
+          g.globalAlpha = 0.3 + f.z * 0.5;
+          ell(x, y, f.z * 2.3, f.z * 2.3, "#fff");
+        }
+        g.globalAlpha = 1;
+        if (S && mode !== "over") {
+          g.textAlign = "center";
+          g.lineJoin = "round";
+          for (const q of S.texts) {
+            g.globalAlpha = clamp((q.m - q.l) * 3, 0, 1);
+            g.font = `700 ${q.size}px Bahnschrift, "Segoe UI", sans-serif`;
+            const half = g.measureText(q.s).width / 2 + 12,
+              x = clamp(
+                q.world ? q.x - S.cam : q.x,
+                Math.min(half, W / 2),
+                Math.max(W - half, W / 2),
+              );
+            g.strokeStyle = "#14182fcc";
+            g.lineWidth = 5;
+            g.strokeText(q.s, x, q.y);
+            g.fillStyle = q.c;
+            g.fillText(q.s, x, q.y);
+          }
+          g.globalAlpha = 1;
+        }
+        g.restore();
+      }
+
+      /* ---------- Ввод ---------- */
+      const UP = ["Space", "ArrowUp", "KeyW"],
+        DROP = ["ArrowDown", "Enter", "KeyS"];
+      addEventListener("keydown", (e) => {
+        if (e.code === "KeyM") return snd.toggle();
+        if (e.code === "KeyN" && !e.repeat) return snd.skip();
+        if (e.code === "Escape" && (mode === "shop" || mode === "song"))
+          return menu();
+        const slot = /^(?:Digit|Numpad)([123])$/.exec(e.code);
+        if (slot && mode === "play") {
+          if (!e.repeat) useItem(ITEMS[slot[1] - 1].id);
+          return;
+        }
+        if (e.code === "KeyP" || e.code === "Escape") return pause();
+        if (mode !== "play") {
+          if (e.repeat) e.preventDefault();
+          return;
+        }
+        if (UP.includes(e.code)) {
+          up = true;
+          e.preventDefault();
+        }
+        if (DROP.includes(e.code)) {
+          e.preventDefault();
+          if (!e.repeat) drop();
+        }
+      });
+      addEventListener("keyup", (e) => {
+        if (UP.includes(e.code)) {
+          up = false;
+          if (mode === "play") e.preventDefault();
+        }
+      });
+      let holdId = null;
+      cv.addEventListener("pointerdown", (e) => {
+        if (mode !== "play") return;
+        if (e.clientX < innerWidth / 2) {
+          up = true;
+          holdId = e.pointerId;
+        } else drop();
+      });
+      for (const n of ["pointerup", "pointercancel"])
+        addEventListener(n, (e) => {
+          if (e.pointerId === holdId) {
+            up = false;
+            holdId = null;
+          }
+        });
+      cv.addEventListener("contextmenu", (e) => e.preventDefault());
+      addEventListener("blur", () => {
+        if (mode === "play") pause();
+      });
+      $("mute").onclick = (e) => {
+        snd.toggle();
+        e.currentTarget.blur();
+      };
+      $("pause").onclick = pause;
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) return;
+        if (mode === "play") pause();
+        if (snd.preview) {
+          snd.preview = false;
+          snd.sync();
+          if (mode === "song") songScreen();
+        }
+      });
+      addEventListener("resize", resize);
+
+      function frame(now) {
+        const dt = Math.min(0.033, (now - last) / 1000 || 0);
+        last = now;
+        clockT += dt;
+        if (S && mode === "play") drift += force() * 0.5 * dt;
+        if (mode === "play") {
+          update(dt);
+          snd.music();
+        } else if (S && mode !== "pause") tickFx(dt);
+        if (mode === "pause" && snd.preview) snd.music();
+        snd.sync();
+        // салют на экране победы
+        if (S && mode === "win" && Math.random() < dt * (calm ? 0.7 : 2.5))
+          burst(
+            S.cam + rnd(0.1, 0.9) * W,
+            rnd(0.1, 0.5) * H,
+            pick(["#ff7d6b", "#ffd36b", "#8fd6ff", "#8fe0a8", "#d9a5ff"]),
+            34,
+            260,
+          );
+        draw();
+        requestAnimationFrame(frame);
+      }
+      resize();
+      menu();
+      requestAnimationFrame(frame);
+      songDb("readonly", (t) => t.get("own"))
+        .then((d) => {
+          if (d && !snd.own) {
+            snd.setOwn(d.name, d.blob);
+            if (mode === "song") songScreen();
+          }
+        })
+        .catch(() => {});
+    </script>
+  </body>
+</html>
